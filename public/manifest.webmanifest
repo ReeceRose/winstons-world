@@ -1,0 +1,27 @@
+{
+  "name": "Winston's World",
+  "short_name": "Winston",
+  "description": "Games starring Winston, a long-haired dachshund with a mohawk.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#8ecbd2",
+  "theme_color": "#8ecbd2",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 -52 480 718" role="img" aria-label="Winston, a chocolate and tan dachshund with a big mohawk">
+  <defs>
+    <linearGradient id="hawk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2b765"/><stop offset=".55" stop-color="#cf8241"/><stop offset="1" stop-color="#7d4a2e"/></linearGradient>
+    <linearGradient id="ear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3425"/><stop offset="1" stop-color="#a26a43"/></linearGradient>
+    <path id="mohawk" d="M232 232Q180 176 158 96Q206 122 226 152Q206 84 214 22Q256 66 270 112Q272 44 304 -8Q336 48 328 112Q352 60 394 26Q398 92 370 154Q398 124 444 102Q426 178 368 232Z"/>
+    <path id="skull" d="M300 192C372 192 414 240 414 310C414 352 398 382 386 414C372 474 342 508 300 508C258 508 228 474 214 414C202 382 186 352 186 310C186 240 228 192 300 192Z"/>
+    <path id="lug" d="M388 258C434 234 474 284 478 346C481 400 508 440 499 500C494 540 510 562 494 600C478 586 468 594 456 612C444 594 428 596 414 608C410 588 396 582 380 586C398 540 372 502 386 456C398 412 408 380 398 340C392 310 380 284 388 258Z"/>
+    <path id="chest" d="M222 470L206 598Q250 652 300 654Q350 652 394 598L378 470Z"/>
+  </defs>
+  <g fill="#fff4dc" stroke="#fff4dc" stroke-width="44" stroke-linejoin="round">
+    <use href="#mohawk"/><use href="#skull"/><use href="#lug"/><use href="#lug" transform="matrix(-1 0 0 1 600 0)"/><use href="#chest"/>
+  </g>
+  <g stroke="#2b1712" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M184 340V560H416V340Z" fill="#38201a" stroke="none"/>
+    <use href="#chest" fill="#4b2d22"/>
+    <path d="M262 566Q282 640 300 642Q318 640 338 566Z" fill="#efe0cb" stroke="none"/>
+    <path d="M216 530Q300 576 384 530L387 560Q300 606 213 560Z" fill="#1c94a6"/>
+    <circle cx="300" cy="596" r="20" fill="#f3c035"/>
+    <use href="#mohawk" fill="url(#hawk)"/>
+    <g fill="none" stroke="#7d4a2e" stroke-width="6"><path d="M250 204Q222 170 204 136M272 196Q250 140 243 92M300 192V70M328 196Q352 140 367 92M350 204Q380 168 402 142"/></g>
+    <g fill="none" stroke="#ffd994" stroke-width="5"><path d="M286 150Q286 90 300 40M233 118Q226 86 228 62M346 124Q360 88 378 64"/></g>
+    <use href="#skull" fill="#4b2d22"/>
+  </g>
+  <g id="cheek"><path d="M392 344C362 344 342 366 338 402L334 470L300 503C348 504 368 470 381 414C392 386 402 366 404 342Z" fill="#c47b3f"/></g>
+  <use href="#cheek" transform="matrix(-1 0 0 1 600 0)"/>
+  <ellipse cx="300" cy="452" rx="74" ry="49" fill="#d08a4a"/>
+  <path d="M264 330Q300 316 336 330Q334 392 348 420Q300 446 252 420Q266 392 264 330Z" fill="#4b2d22"/>
+  <path d="M250 484Q300 520 350 484Q334 504 300 504Q266 504 250 484Z" fill="#f6ead8"/>
+  <path d="M279 471Q300 484 321 471Q324 505 300 507Q276 505 279 471Z" fill="#ec8790" stroke="#2b1712" stroke-width="6"/>
+  <path d="M300 438V460M300 460Q280 484 248 462M300 460Q320 484 352 462" fill="none" stroke="#2b1712" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M256 406C256 384 278 378 300 378S344 384 344 406C344 430 318 444 300 444S256 430 256 406Z" fill="#814841" stroke="#2b1712" stroke-width="8"/>
+  <path d="M274 412q6 10 13 6M326 412q-6 10-13 6" fill="none" stroke="#3a1c19" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="292" cy="392" rx="19" ry="6" fill="#d9a59c"/>
+  <g id="eye">
+    <circle cx="244" cy="318" r="33" fill="#1d0f0b"/><circle cx="245" cy="318" r="26" fill="#c78431"/><path d="M221 326a26 26 0 0 0 48 0q-24 12-48 0Z" fill="#eab055"/>
+    <circle cx="247" cy="316" r="16" fill="#1d0f0b"/><circle cx="255" cy="306" r="8" fill="#fff"/><circle cx="238" cy="327" r="4" fill="#fff"/>
+  </g>
+  <use href="#eye" x="111"/>
+  <ellipse cx="243" cy="262" rx="20" ry="13" fill="#d98c45" transform="rotate(-18 243 262)"/>
+  <ellipse cx="357" cy="262" rx="20" ry="13" fill="#d98c45" transform="rotate(18 357 262)"/>
+  <g id="earR" stroke-linejoin="round" stroke-linecap="round">
+    <use href="#lug" fill="url(#ear)" stroke="#2b1712" stroke-width="9"/>
+    <path d="M416 290C446 330 420 390 442 440C458 480 436 520 450 566M442 300C464 360 456 400 474 450C486 490 468 530 478 562M408 440C400 480 422 510 412 556" fill="none" stroke="#4a291c" stroke-width="6"/>
+    <path d="M452 334C462 370 462 392 472 418" fill="none" stroke="#c18a5c" stroke-width="6"/>
+  </g>
+  <use href="#earR" transform="matrix(-1 0 0 1 600 0)"/>
+</svg>
