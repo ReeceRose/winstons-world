@@ -259,10 +259,10 @@ gl.addEventListener('pointermove', (e) => {
   if (Math.abs(dx) > Math.abs(dy)) run.sim.move(dx > 0 ? 1 : -1)
   else if (dy < 0) run.sim.jump()
   else run.sim.dive()
-  // Measure the next move from here, so moves chain without lifting the finger.
-  swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  // One move per touch, however long the swipe: lift the finger to move again.
+  swipe = undefined
 })
-for (const ev of ['pointerup', 'pointercancel'] as const) gl.addEventListener(ev, () => { swipe = undefined })
+for (const ev of ['pointerup', 'pointercancel'] as const) gl.addEventListener(ev, (e) => { if (e.pointerId === swipe?.id) swipe = undefined })
 addEventListener('contextmenu', (e) => { if (touch) e.preventDefault() })
 addEventListener('blur', () => { held.clear(); setPaused(true) })
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true) })
