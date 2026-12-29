@@ -12,6 +12,8 @@ Winston, Winstony, Tony, Tones, Ton.
 
 ## Drawing him
 
+Always compare new art with real photos from the same angle. His narrow head, slim snout and huge ears matter more than fine detail.
+
 Check new artwork against this list, most important first.
 
 1. **The mohawk.** A small, wispy tuft of longer hair on his crown. Brown at the root, sandy at the tips, uneven, and flopping to one side. It is subtle: a few soft wisps, no taller than his ear is wide. If it is the first thing you notice, it is too big.

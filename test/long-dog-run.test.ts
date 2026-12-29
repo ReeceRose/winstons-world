@@ -39,7 +39,7 @@ test('a long Winston walks across a stream that soaks a short one', () => {
     const events: SimEvent[] = []
     const sim = new Sim({ emit: (e) => events.push(e) })
     sim.sausages = sausages
-    sim.len = 1.5 + sausages * 0.34
+    sim.len = 1.5 + sausages * 0.55
     sim.streams.push({ z: 15, w: 3 })
     // A soaked short Winston stops, so go by time rather than distance.
     for (let i = 0; i < 60 * 3; i++) sim.update(DT)

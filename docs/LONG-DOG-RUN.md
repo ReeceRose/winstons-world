@@ -12,6 +12,7 @@ A three-lane endless runner seen from behind Winston.
 ## Rules
 
 - **Sausages** make him longer, up to 10. Each adds 0.2 to the points multiplier, up to ×3, but slows lane changes.
+- **Ducking** is a barrel roll that ripples from his head to his tail.
 - **Crashing** costs 3 sausages. Crashing with none ends the run.
 - **Clipping the side of a van** bounces him back and costs 1 sausage. It never ends a run.
 - **Streams** only soak him if his front and back are both over the water, so a long enough Winston walks across.

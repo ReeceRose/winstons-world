@@ -21,9 +21,11 @@ A static site: TypeScript built by Vite, with no server. Progress is stored in t
 
 The start screen is the game itself. One `LongDogRun` lives for the whole visit: at home Winston poses, Play gives it fresh rules, and the camera swings round behind him. Outfits are changed on the same dog.
 
-## Fur
+## Two Winstons
 
-`three/fur.ts` draws the same surface 10 to 14 times, each copy slightly further out with more cut away, so the leftovers look like strands. Hair length is set per point in `three/dog.ts`. It is the most expensive thing on screen, so lower the number of layers first if phones struggle.
+`three/dog.ts` builds the same dog at two levels of detail. The start screen and crash close-up use `hero`, with hundreds of sculpted locks of hair and richer shading. Runs use `game`, with clean, simple shapes that read well at speed. The view swaps them while the camera is moving and he is small on screen.
+
+We tried a strand-by-strand fur effect. It looked scruffy and hid his likeness, so it was removed.
 
 ## Why Three.js
 
@@ -31,7 +33,7 @@ It is the most widely used 3D library on the web and is released often, so help,
 
 - **Babylon.js** and **PlayCanvas** are fuller game engines, with physics and editors this game does not need.
 - **React Three Fiber** is Three.js inside React. It adds a layer without helping a small arcade game.
-- **Three.js's WebGPU renderer** is worth another look later. The curved road and fur shaders would need rewriting for it.
+- **Three.js's WebGPU renderer** is worth another look later. The curved road in `three/toon.ts` would need rewriting for it.
 
 ## Swapping the 3D library
 

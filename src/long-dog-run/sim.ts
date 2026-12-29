@@ -4,7 +4,7 @@ const GRAVITY = 25
 const JUMP = 9
 const DUCK_TIME = 0.75
 const BASE_LEN = 1.5
-const PER_SAUSAGE = 0.34
+const PER_SAUSAGE = 0.55
 const MAX_SAUSAGES = 10
 /** A crash costs this many sausages. With none left, the run ends. */
 const CRASH_COST = 3
@@ -51,6 +51,8 @@ export class Sim {
   duck = 0
   zoom = 0
   safe = 0
+  /** Where he last ducked. A roll travels down his body from here. */
+  rolledAt = -100
   /** Wearing his bandana: the next crash is free. */
   bandana = false
   score = 0
@@ -115,6 +117,7 @@ export class Sim {
   dive() {
     if (this.over) return
     this.duck = DUCK_TIME
+    this.rolledAt = this.d
     if (!this.grounded) this.vy = Math.min(this.vy, -15)
   }
 
@@ -136,7 +139,7 @@ export class Sim {
     const small = (): 'jump' | 'duck' => (this.random() < 0.55 ? 'jump' : 'duck')
     const roll = this.random()
     let used = 1
-    if (roll < 0.24) {
+    if (roll < 0.2) {
       // Vans in one or two lanes, something small in the open one.
       const two = this.random() < 0.35 + 0.4 * hard
       this.van(lanes[0], z, false)
@@ -144,7 +147,7 @@ export class Sim {
       if (this.random() < 0.3 + hard * 0.4) this.add(small(), lanes[2], z + 4)
       else this.row(lanes[2], z, 5)
       used = VAN
-    } else if (roll < 0.44) {
+    } else if (roll < 0.38) {
       // Up the ramp and along the roofs.
       const n = 2 + Math.floor(this.random() * 2)
       for (let i = 0; i < n; i++) this.van(lanes[0], z + RAMP + i * (VAN + 0.05), i === 0)
@@ -154,10 +157,14 @@ export class Sim {
       if (hard > 0.3) this.van(lanes[2], z + RAMP, false)
       used = RAMP + n * VAN
     } else if (roll < 0.6) {
-      this.add('jump', lanes[0], z)
-      for (let i = -2; i <= 2; i++) this.drop('bone', lanes[0], z + 0.3 + i * 1.5, 2 - i * i * 0.3)
-      this.add('duck', lanes[1], z)
-      if (this.random() < 0.3 + hard * 0.5) this.add(small(), lanes[2], z)
+      // A gate across the whole street. Treats lead through the way out.
+      const way = small()
+      this.add(way, lanes[0], z)
+      if (way === 'jump') for (let i = -2; i <= 2; i++) this.drop('bone', lanes[0], z + 0.3 + i * 1.5, 2 - i * i * 0.3)
+      else this.row(lanes[0], z - 2.7, 5, 0.4)
+      this.add(way === 'jump' ? 'duck' : 'jump', lanes[1], z)
+      if (this.d > 250) { this.van(lanes[2], z, false); used = VAN }
+      else this.add(small(), lanes[2], z)
     } else if (roll < 0.74) {
       const w = 1.4 + this.random() * (1.6 + 1.8 * hard)
       this.stream(z, w)
