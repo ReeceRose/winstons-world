@@ -18,5 +18,205 @@
         "seconds": 104.06666666666666
       }
     ]
+  },
+  "sausage-snake": {
+    "version": 1,
+    "results": [
+      {
+        "score": 100,
+        "detail": 262,
+        "steps": 2073
+      },
+      {
+        "score": 170,
+        "detail": 320,
+        "steps": 2720
+      },
+      {
+        "score": 250,
+        "detail": 397,
+        "steps": 3333
+      }
+    ]
+  },
+  "long-dog-park": {
+    "version": 1,
+    "results": [
+      {
+        "score": 77,
+        "detail": 114,
+        "steps": 491
+      },
+      {
+        "score": 334,
+        "detail": 186,
+        "steps": 5031
+      },
+      {
+        "score": 69,
+        "detail": 110,
+        "steps": 707
+      }
+    ]
+  },
+  "badger-patrol": {
+    "version": 1,
+    "results": [
+      {
+        "score": 3000,
+        "detail": 56,
+        "steps": 7200
+      },
+      {
+        "score": 2690,
+        "detail": 52,
+        "steps": 7200
+      },
+      {
+        "score": 3110,
+        "detail": 58,
+        "steps": 7200
+      }
+    ]
+  },
+  "big-ball": {
+    "version": 1,
+    "results": [
+      {
+        "score": 2819,
+        "detail": 48,
+        "steps": 7200
+      },
+      {
+        "score": 2819,
+        "detail": 48,
+        "steps": 7200
+      },
+      {
+        "score": 2819,
+        "detail": 48,
+        "steps": 7200
+      }
+    ]
+  },
+  "fetch": {
+    "version": 1,
+    "results": [
+      {
+        "score": 152,
+        "detail": 79,
+        "steps": 6807
+      },
+      {
+        "score": 236,
+        "detail": 84,
+        "steps": 6609
+      },
+      {
+        "score": 241,
+        "detail": 89,
+        "steps": 6603
+      }
+    ]
+  },
+  "leaf-pile-leap": {
+    "version": 1,
+    "results": [
+      {
+        "score": 63,
+        "detail": 4,
+        "steps": 1329
+      },
+      {
+        "score": 91,
+        "detail": 4,
+        "steps": 1661
+      },
+      {
+        "score": 73,
+        "detail": 4,
+        "steps": 1587
+      }
+    ]
+  },
+  "paddling-pool": {
+    "version": 1,
+    "results": [
+      {
+        "score": 5660,
+        "detail": 85,
+        "steps": 7200
+      },
+      {
+        "score": 5660,
+        "detail": 85,
+        "steps": 7200
+      },
+      {
+        "score": 5660,
+        "detail": 85,
+        "steps": 7200
+      }
+    ]
+  },
+  "bath-escape": {
+    "version": 1,
+    "results": [
+      {
+        "score": 50,
+        "detail": 0,
+        "steps": 2509
+      },
+      {
+        "score": 50,
+        "detail": 0,
+        "steps": 4539
+      },
+      {
+        "score": 0,
+        "detail": 0,
+        "steps": 2947
+      }
+    ]
+  },
+  "beach-day": {
+    "version": 1,
+    "results": [
+      {
+        "score": 625,
+        "detail": 19,
+        "steps": 7200
+      },
+      {
+        "score": 575,
+        "detail": 16,
+        "steps": 7200
+      },
+      {
+        "score": 535,
+        "detail": 19,
+        "steps": 7200
+      }
+    ]
+  },
+  "surf-sausage": {
+    "version": 1,
+    "results": [
+      {
+        "score": 7,
+        "detail": 7,
+        "steps": 127
+      },
+      {
+        "score": 10,
+        "detail": 10,
+        "steps": 173
+      },
+      {
+        "score": 5,
+        "detail": 5,
+        "steps": 101
+      }
+    ]
   }
 }

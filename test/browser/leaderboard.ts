@@ -6,7 +6,10 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium, webkit, type Browser, type Page } from 'playwright'
 import { createServer } from 'vite'
+import { again } from '../monkey.ts'
 import { replay } from '../../src/leaderboard/replay.ts'
+import type { GameId } from '../../src/games/list.ts'
+import { RANKED } from '../../src/games/ranked.ts'
 import { longDogRun } from '../../src/long-dog-run/ranked.ts'
 
 const shots = process.env.SHOTS
@@ -34,6 +37,7 @@ async function visit(browser: Browser, width: number, height: number, api?: Hand
 }
 const shot = async (page: Page, name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }) }
 
+const pickRun = async (page: Page) => { await page.click('#start-play'); await page.click('#g-list button:has(strong:text-is("Long Dog Run"))') }
 /** Presses a few keys, then lets him crash. */
 async function crash(page: Page) {
   for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowUp']) {
@@ -55,7 +59,7 @@ async function flow(engine: string, browser: Browser, w: number, h: number) {
   await shot(page, `${name}-1-start`)
 
   // Play, crash, enter a name, see the rank.
-  await page.click('#start-play')
+  await pickRun(page)
   await crash(page)
   await page.waitForSelector('#over .who')
   await shot(page, `${name}-2-name`)
@@ -140,10 +144,26 @@ async function match(engine: string, browser: Browser) {
   await context.close()
 }
 
+/** Every garden game, played in this browser and replayed in Node. */
+async function matchGarden(engine: string, browser: Browser) {
+  const { context, page } = await visit(browser, 393, 852), ids = Object.keys(RANKED) as GameId[]
+  const runs = await page.evaluate(async (ids) => {
+    const load = (path: string) => import(/* @vite-ignore */ path)
+    const { monkeyRun } = await load('/test/monkey.ts')
+    return ids.flatMap((id) => [21, 22, 23].map((seed) => ({ id, seed, ...monkeyRun(id, seed, 90) })))
+  }, ids)
+  for (const r of runs) {
+    const b = again(r.id, r.seed, r.inputs, r.steps, r.over)
+    assert.deepEqual([b.score, b.detail, b.raw], [r.score, r.detail, r.raw], `${engine} ${r.id} seed ${r.seed}`)
+  }
+  console.log(`✔ ${engine}: ${ids.length} garden games match Node exactly`)
+  await context.close()
+}
+
 /** Whatever happens to the leaderboard, the game carries on. */
 async function trouble(engine: string, browser: Browser, how: string, api: Handler) {
   const { context, page } = await visit(browser, 320, 568, api)
-  await page.click('#start-play')
+  await pickRun(page)
   await crash(page)
   assert.match(await page.textContent('#over-rank') ?? '', /Not ranked/)
   // Well under the 10 seconds a request is given, even on a busy machine.
@@ -161,6 +181,7 @@ const [blink, safari] = await Promise.all([chromium.launch({ channel: 'chromium'
 await Promise.all([
   ...SIZES.flatMap(([w, h]) => [flow('chromium', blink, w, h), flow('webkit', safari, w, h)]),
   match('chromium', blink), match('webkit', safari),
+  matchGarden('chromium', blink), matchGarden('webkit', safari),
   trouble('chromium', blink, 'down', (r) => r.abort()),
   trouble('chromium', blink, 'broken', (r) => r.fulfill({ status: 500, body: '<html>' })),
   trouble('webkit', safari, 'too slow to answer', () => {}),

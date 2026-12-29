@@ -1,5 +1,5 @@
 import { persist, save } from '../save'
-import { listing } from './games'
+import { listing, LISTINGS } from './games'
 
 /** A seed from the server. It is good for one run. */
 export interface Ticket { game: string; run: string; seed: number; setup: number }
@@ -30,46 +30,87 @@ async function ask<T>(method: string, path: string, data?: object, player?: stri
   return answer
 }
 
-// Seeds. Each is fetched before it is needed, so starting a run never waits for the server.
+// Kept between visits, so games played with no signal can still be ranked.
 
-/** Seeds last two hours on the server. This leaves plenty of time for the run itself. */
-const FRESH = 60 * 60 * 1000
-const seeds = new Map<string, { setup: number; at: number; ticket?: Ticket; coming: Promise<void> }>()
-/** The site has been updated since this page loaded, so its runs can't be ranked. */
-export let outdated = false
+const KEY = 'winstons-world-board'
+interface Seed extends Ticket { version: number; at: number }
+/** Seeds last seven days on the server. This leaves time to play and send the run. */
+const FRESH = 5 * 24 * 60 * 60 * 1000
+/** Seeds to hold for each game. */
+const HOLD = 3
 
-export function prepare(game: string, setup: number) {
-  const have = seeds.get(game)
-  if (have?.setup === setup && Date.now() - have.at < FRESH) return
-  const seed: typeof have = { setup, at: Date.now(), coming: Promise.resolve() }
-  seeds.set(game, seed)
-  seed.coming = ask<Ticket>('POST', 'runs', { game, version: listing(game)!.game.version, setup }).then(
-    (ticket) => { seed.ticket = ticket },
-    (e: Refused) => {
-      if (e.code === 'updated') outdated = true
-      if (seeds.get(game) === seed) seeds.delete(game)
-    },
-  )
+let seeds: Seed[] = []
+/** Runs not yet saved, best first. They wait here for a name or a connection. */
+const unsent = new Map<string, Entry[]>()
+try {
+  const had = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+  seeds = (had.seeds ?? []).filter((s: Seed) => listing(s.game)?.game.version === s.version)
+  for (const e of had.unsent ?? []) unsent.set(e.game, [e])
+} catch { /* Nothing kept, or storage is blocked. */ }
+
+function store() {
+  // Only the best run of each game: recordings can be large, and only the best counts.
+  try { localStorage.setItem(KEY, JSON.stringify({ seeds, unsent: [...unsent.values()].flatMap((e) => e.slice(0, 1)) })) } catch { /* Still works until the page closes. */ }
 }
 
-/** The seed for a run starting now, if it has arrived. `wait` is the longest to hold on for it, in ms. */
+// Seeds. They are fetched before they are needed, so starting a run never waits for the server.
+
+/** The site has been updated since this page loaded, so its runs can't be ranked. */
+export let outdated = false
+/** Unusual ways of starting that a game has asked for, such as the first-run lesson. */
+const special = new Map<string, number>()
+let coming: Promise<void> | undefined
+
+const held = (game: string, setup: number) => seeds.filter((s) => s.game === game && s.setup === setup && Date.now() - s.at < FRESH)
+
+/** Tops up the seeds for every game with one request. */
+function stock(): Promise<void> {
+  if (coming) return coming
+  const wanted = LISTINGS.flatMap(({ game: { id, version } }) => {
+    const setup = special.get(id), want = (setup: number, n: number) => Array.from({ length: Math.max(0, n - held(id, setup).length) }, () => ({ game: id, version, setup }))
+    return [...want(0, HOLD), ...(setup ? want(setup, 1) : [])]
+  })
+  if (!wanted.length || outdated) return Promise.resolve()
+  return (coming = ask<{ tickets: Ticket[]; updated: string[] }>('POST', 'stash', { wanted }).then(({ tickets, updated }) => {
+    if (updated.length) outdated = true
+    const at = Date.now()
+    seeds = [...seeds.filter((s) => at - s.at < FRESH), ...tickets.map((t) => ({ ...t, at, version: listing(t.game)!.game.version }))]
+    store()
+  }, () => {}).finally(() => { coming = undefined }))
+}
+
+export function prepare(game: string, setup: number) {
+  if (setup) special.set(game, setup)
+  else special.delete(game)
+  void stock()
+}
+
+/** The seed for a run starting now, if there is one. `wait` is the longest to hold on for it, in ms. */
 export async function take(game: string, setup: number, wait = 0): Promise<Ticket | undefined> {
-  prepare(game, setup)
-  const seed = seeds.get(game)!
-  if (!seed.ticket && wait) await Promise.race([seed.coming, new Promise((done) => setTimeout(done, wait))])
-  if (seed.ticket && seeds.get(game) === seed) seeds.delete(game)
-  return seed.ticket
+  if (setup) special.set(game, setup)
+  if (!held(game, setup).length && wait) await Promise.race([stock(), new Promise((done) => setTimeout(done, wait))])
+  const seed = held(game, setup)[0]
+  if (!seed) return
+  seeds = seeds.filter((s) => s !== seed)
+  store()
+  return { game, run: seed.run, seed: seed.seed, setup }
 }
 
 // Scores
 
-/** Runs not yet saved, best first. They wait here for a name or a connection until the page closes. */
-const unsent = new Map<string, Entry[]>()
 export const waiting = (game: string) => unsent.get(game)?.length ?? 0
 
 export function keep(entry: Entry) {
   const all = [...(unsent.get(entry.game) ?? []), entry].sort((a, b) => b.score - a.score)
   unsent.set(entry.game, all.slice(0, 2))
+  store()
+}
+
+function drop(game: string, gone: (e: Entry) => boolean) {
+  const left = (unsent.get(game) ?? []).filter((e) => !gone(e))
+  if (left.length) unsent.set(game, left)
+  else unsent.delete(game)
+  store()
 }
 
 /** Sends the best unsent run. Only a player's best counts, so once it is saved the rest can go. */
@@ -79,15 +120,24 @@ export async function send(game: string): Promise<Placing> {
     try {
       const { run, inputs } = entry
       const placing = await ask<Placing>('POST', 'scores', { run, inputs, player: save.player, name: save.name })
-      unsent.set(game, (unsent.get(game) ?? []).filter((e) => e.score > entry.score))
+      drop(game, (e) => e.score <= entry.score)
       return placing
     } catch (e) {
       refusal = e as Refused
       if (['offline', 'slow-down', 'name'].includes(refusal.code)) throw refusal
-      unsent.set(game, (unsent.get(game) ?? []).filter((e) => e !== entry))
+      drop(game, (e) => e === entry)
     }
   }
   throw refusal
+}
+
+/** Sends runs that were played with no signal. Quiet if it can't. */
+export async function catchUp() {
+  void stock()
+  if (!save.name || !save.player) return
+  for (const game of [...unsent.keys()]) {
+    try { await send(game) } catch (e) { if (['offline', 'slow-down', 'name'].includes((e as Refused).code)) return }
+  }
 }
 
 export const readBoards = (game: string) => ask<Boards>('GET', `boards?game=${encodeURIComponent(game)}`, undefined, save.player)

@@ -78,6 +78,6 @@ test('only the three/ folder uses Three.js, and the rules use no browser code', 
   const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'))
   const uses = files.filter((f) => /from 'three[/']/.test(readFileSync(join('src', f), 'utf8')))
   assert.ok(uses.length > 0)
-  for (const f of uses) assert.match(f, /long-dog-run\/three\//)
+  for (const f of uses) assert.match(f, /(long-dog-run|games)\/three\//)
   assert.doesNotMatch(readFileSync('src/long-dog-run/sim.ts', 'utf8'), /\b(document|window|navigator|localStorage)\b/)
 })

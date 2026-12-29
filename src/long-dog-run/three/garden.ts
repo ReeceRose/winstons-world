@@ -1,6 +1,12 @@
 import * as THREE from 'three'
-import { PLACES, type GardenView, type Hub, type PlaceId } from '../../hub'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { PLACES, SAND, type GardenView, type Hub, type PlaceId } from '../../hub'
 import type { Outfit } from '../../save'
+import { board } from '../../games/three/surf'
+import { launcher } from '../../games/three/fetch'
+import { pool } from '../../games/three/pool'
+import { net } from '../../games/three/ball'
+import { bucket, FOUND, football, palm, parasol, pup, tub } from '../../games/three/things'
 import { Dog } from './dog'
 import { adapt, fit, shared } from './renderer'
 import { Sky } from './sky'
@@ -23,6 +29,7 @@ export class ThreeGarden implements GardenView {
   private best?: { mesh: THREE.Mesh; score: number }
   private css = ''
   private ray = new THREE.Raycaster()
+  private shelf = new THREE.Group()
 
   constructor(private canvas: HTMLCanvasElement, worn: Outfit) {
     shared(canvas)
@@ -41,29 +48,52 @@ export class ThreeGarden implements GardenView {
     lawn.position.set(10, -0.03, -30)
     this.scene.add(lawn)
     const stones = curved({ map: pathMap }), slab = new THREE.PlaneGeometry(2.9, 3.4).rotateX(-Math.PI / 2).rotateY(Math.PI / 2)
-    for (let i = -6; i < 13; i++) {
+    for (let i = -6; i < 22; i++) {
       const m = solid(slab, stones)
       m.castShadow = false
       m.position.set(i * 3.4, 0, 0)
       this.scene.add(m)
     }
-    for (let i = -3; i < 6; i++) {
+    for (let i = -3; i < 5; i++) {
       add(fences[0], i * 8 + 4, -4.6, Math.PI / 2, 1, false)
       add(hedges[0], i * 8 + 4, -5.6, Math.PI / 2)
-      add(trees[(i + 3) % 3][0], i * 8 + 1, -8.2, i, 1.05)
-      add(trees[(i + 4) % 3][0], i * 8 + 5.4, -10.5, i * 2, 1.25)
-      add(houses[(i + 4) % 4][0], i * 11 + 5, -19, -Math.PI / 2, 1.1)
+      add(trees[(i + 6) % 3][0], i * 8 + 1, -8.2, i, 1.05)
+      add(trees[(i + 7) % 3][0], i * 8 + 5.4, -10.5, i * 2, 1.25)
+      if (i < 4) add(houses[(i + 8) % 4][0], i * 11 + 5, -19, -Math.PI / 2, 1.1)
     }
-    for (const x of [-1.2, 5.9, 10.5, 15.1, 21]) add(lamps[0], x, -3.6)
-    for (const [x, z, k] of [[5.6, 2.6, 0.8], [10.4, -2.9, 1], [15.2, 2.9, 0.9], [-0.4, 2.4, 0.7], [20.2, -2.8, 1]]) add(heaps[0], x, z, x, k)
+    for (const x of [-9, -4, 1, 5.9, 10.5, 15.1, 19.7, 24.4, 29.1, 33.8, 38.6]) add(lamps[0], x, -3.6)
+    for (const [x, z, k] of [[5.6, 2.6, 0.8], [10.4, -2.9, 1], [15.2, 2.9, 0.9], [-0.4, 2.4, 0.7], [20.2, -2.8, 1], [29.4, 2.7, 0.9], [33.6, 2.5, 0.8]]) add(heaps[0], x, z, x, k)
 
-    for (let i = 0; i < 34; i++) add(flowers[i % 3], -3 + i * 0.78 + Math.sin(i * 5) * 0.3, 2 + ((i * 7) % 5) * 0.62, i, 0.9 + (i % 4) * 0.12, false)
+    for (let i = 0; i < 56; i++) add(flowers[i % 3], -3 + i * 0.78 + Math.sin(i * 5) * 0.3, 2 + ((i * 7) % 5) * 0.62, i, 0.9 + (i % 4) * 0.12, false)
 
     const spot = (id: PlaceId) => PLACES.find((p) => p.id === id)!.x
     add(kennel, spot('wardrobe'), -2.1); this.sign('WINSTON', spot('wardrobe'), 1.95, -1.0, 1.7)
     add(gate, spot('run'), -2.1); this.sign('LONG DOG RUN', spot('run'), 2.35, -1.95, 2.5)
-    add(sandpit, spot('snake'), -2.3); this.sign('SAUSAGE SNAKE', spot('snake'), 1.75, -2.2, 2.2, '#e8dcc4', '#7d6656')
-    add(sett, spot('badger'), -2.4); this.sign('BADGER PATROL', spot('badger'), 1.95, -2.2, 2.2, '#e8dcc4', '#7d6656')
+    add(sandpit, spot('snake'), -2.3); this.sign('SAUSAGE SNAKE', spot('snake'), 1.75, -2.2, 2.2)
+    add(sett, spot('badger'), -2.4); this.sign('BADGER PATROL', spot('badger'), 1.95, -2.2, 2.2)
+    add(net, spot('ball'), -2.5, 0, 0.95); add(football(0.55), spot('ball') + 0.5, -1.5, 0.4, 1).position.y = 0.55; this.sign('BIG BALL', spot('ball'), 2, -2.4, 1.7)
+    const stick = add(launcher, spot('fetch') - 0.5, -2.1, 1.3, 1.1); stick.position.y = 1.4
+    for (const [x, z] of [[0.3, -1.7], [0.75, -2.1], [0.95, -1.5]]) add(FOUND.tennis, spot('fetch') + x, z, x, 1.2)
+    this.sign('FETCH!', spot('fetch') + 0.2, 2.15, -2.2, 1.5)
+    add(heaps[0], spot('leaf'), -2.4, 0, 1.75); this.sign('LEAF PILE LEAP', spot('leaf'), 2, -2.4, 2.2)
+    const paddling = add(pool, spot('pool'), -2.6, 0, 0.72), wet = solid(new THREE.CircleGeometry(1.5, 40).rotateX(-Math.PI / 2), curved({ color: '#7fd6ea' }))
+    wet.position.set(paddling.position.x, 0.3, -2.6); this.scene.add(wet)
+    add(FOUND.duck, spot('pool') + 0.5, -2.2, 0.4, 1).position.y = 0.26; this.sign('PADDLING POOL', spot('pool'), 1.75, -3.2, 2.3)
+    add(tub, spot('bath'), -2.3, Math.PI / 2, 0.95); this.sign('BATH ESCAPE', spot('bath'), 1.95, -2.6, 2.1)
+
+    // Past the last lamp, the lawn gives way to the beach.
+    const sheet = (color: string, w: number, d: number, x: number, y: number, z: number) => { const m = solid(new THREE.PlaneGeometry(w, d, 1, 30).rotateX(-Math.PI / 2), curved({ color })); m.castShadow = false; m.position.set(x, y, z); this.scene.add(m) }
+    sheet('#efd59a', 70, 120, SAND + 35.4, 0.012, -30)
+    sheet('#ffffff', 70, 60, SAND + 38, 0.03, -37.6); sheet('#45b3c9', 70, 60, SAND + 38.2, 0.05, -38)
+    for (const [x, z, k] of [[0.8, -5, 1], [6.2, -4.6, 1.15], [11.4, -5.4, 1.05], [14, 1.8, 0.9]]) add(palm, SAND + x, z, x, k)
+    add(parasol, spot('beach') - 1.1, -2.6, 0, 0.85); add(bucket, spot('beach') + 0.7, -1.7, 0.6, 1.1); add(FOUND.star, spot('beach') + 1.3, -1.5, -0.4)
+    this.sign('BEACH DAY', spot('beach') + 0.55, 1.5, -2.4, 1.8)
+    const plank = add(board, spot('surf') - 0.9, -2.2, 0, 1.25); plank.rotation.set(-Math.PI / 2 + 0.12, 0, 0); plank.position.y = 1.15
+    this.sign('SURF SAUSAGE', spot('surf') + 0.7, 1.55, -2.2, 2.1)
+
+    add(parkGate, spot('park'), -2.3); this.sign('LONG DOG PARK', spot('park'), 2.3, -2.1, 2.3)
+    add(shelves, spot('shelf'), -2.1); this.sign('TREASURE', spot('shelf'), 2.42, -1.95, 1.6)
+    this.scene.add(this.shelf)
     this.badger = add(badger, spot('badger'), -1.35)
     for (let i = 0; i < 3; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: words('z', '', '#fff4dc'), transparent: true, depthWrite: false }))
@@ -80,6 +110,16 @@ export class ThreeGarden implements GardenView {
     mesh.position.set(x, y, z)
     this.scene.add(mesh)
     return mesh
+  }
+
+  shelve(finds: string[]) {
+    this.shelf.clear()
+    Object.entries(FOUND).forEach(([id, g], i) => {
+      const got = finds.includes(id), m = got ? solid(g) : solid(g, unknown)
+      m.position.set(PLACES.find((p) => p.id === 'shelf')!.x - 0.92 + (i % 5) * 0.46, i < 5 ? 1.35 : 0.68, -1.95)
+      m.scale.setScalar(0.72)
+      this.shelf.add(m)
+    })
   }
 
   dress(worn: Outfit) {
@@ -169,6 +209,19 @@ const flowers = ['#fff4e2', '#f2a5b5', '#ffd257'].map((petal) => bake([0, 1, 2].
     ...[0, 1, 2, 3, 4].map((j): Part => ({ g: ball(0.04, 8), c: petal, s: [1, 0.5, 1], p: [x + Math.sin(j * 1.257) * 0.055, h, z + Math.cos(j * 1.257) * 0.055] })),
   ]
 })))
+/** A hedge arch, with two dogs waiting to come and play. */
+const parkGate = (() => {
+  const parts: Part[] = []
+  for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI; parts.push({ g: ball(0.34, 12), c: i % 2 ? '#5f9a4c' : '#6ba656', p: [Math.cos(a) * 1.5, 0.9 + Math.sin(a) * 1.1, 0] }) }
+  for (const x of [-1.5, 1.5]) for (const y of [0.25, 0.6]) parts.push({ g: ball(0.38, 12), c: '#5f9a4c', p: [x, y, 0] })
+  return mergeGeometries([bake(parts), pup('#f0ddbb', '#c98b52').scale(0.8, 0.8, 0.8).translate(0.1, 0, -0.1)])
+})()
+/** A shadow of something he has not found yet. */
+const unknown = curved({ color: '#8d6a50' })
+const shelves = bake([
+  ...[-1.25, 1.25].map((x): Part => ({ g: box(0.12, 2.15, 0.5), c: '#6b4a3a', p: [x, 1.07, 0] })), { g: box(2.4, 2, 0.06), c: '#a87550', p: [0, 1.05, -0.22] },
+  ...[0.62, 1.29, 2.1].map((y): Part => ({ g: box(2.6, 0.1, 0.56), c: '#8a5f45', p: [0, y, 0] })),
+])
 const kennel = (() => {
   const parts: Part[] = [
     { g: box(1.9, 1.3, 1.7), c: '#c4573a', p: [0, 0.65, 0] }, { g: box(2, 0.12, 1.8), c: '#8d7a6c', p: [0, 0.06, 0] },

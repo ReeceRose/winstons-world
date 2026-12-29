@@ -47,6 +47,9 @@ export const sfx = {
   bark: () => { tone('sawtooth', 520, 230, 0.1, 0.14); tone('sawtooth', 560, 240, 0.12, 0.14, 0.17) },
   bump: () => { noise(500, 0.25, 0.5); tone('sawtooth', 700, 300, 0.18, 0.08, 0.04) },
   splash: () => noise(1800, 0.45, 0.4),
+  dig: () => noise(900, 0.09, 0.22),
+  boing: () => tone('sine', 190, 420, 0.14, 0.2),
+  squeak: () => { tone('square', 900, 1500, 0.07, 0.05); tone('square', 1400, 800, 0.09, 0.05, 0.08) },
   zoom: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f * 1.02, 0.16, 0.14, i * 0.07)),
   over: () => [440, 392, 330].forEach((f, i) => tone('triangle', f, f * 0.97, 0.26, 0.13, i * 0.18)),
 }
@@ -71,6 +74,12 @@ function note(type: OscillatorType, semitone: number, at: number, dur: number, v
   o.connect(g).connect(ac!.destination)
   o.start(at)
   o.stop(at + dur + 0.02)
+}
+
+/** One note now, for games where the player makes the music. */
+export function pluck(semitone: number, lead: boolean) {
+  if (!ac || save.muted) return
+  note(lead ? 'sine' : 'triangle', semitone, ac.currentTime + 0.005, lead ? 0.34 : 0.2, lead ? 0.16 : semitone < 0 ? 0.14 : 0.035)
 }
 
 export const music = {

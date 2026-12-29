@@ -21,6 +21,12 @@ export interface Save {
   worn: Outfit
   best: number
   longest: number
+  /** Best score in each garden game. */
+  bests: Record<string, number>
+  /** Treasures dug up at the beach, shown on the shelf in the garden. */
+  finds: string[]
+  /** Stars for each Big Ball level. */
+  stars: number[]
   muted: boolean
   /** The name on the leaderboard, and a private ID. Empty until the first score is saved. */
   name: string
@@ -28,7 +34,7 @@ export interface Save {
 }
 
 const KEY = 'winstons-world'
-const fresh: Save = { treats: 0, owned: ['jumper'], worn: {}, best: 0, longest: 0, muted: false, name: '', player: '' }
+const fresh: Save = { treats: 0, owned: ['jumper'], worn: {}, best: 0, longest: 0, bests: {}, finds: [], stars: [], muted: false, name: '', player: '' }
 
 function load(): Save {
   try {

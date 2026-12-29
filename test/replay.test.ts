@@ -5,7 +5,10 @@ import * as exact from '../src/leaderboard/exact.ts'
 import { LISTINGS } from '../src/leaderboard/games.ts'
 import { replay } from '../src/leaderboard/replay.ts'
 import { longDogRun } from '../src/long-dog-run/ranked.ts'
+import type { GameId } from '../src/games/list.ts'
+import { RANKED } from '../src/games/ranked.ts'
 import { botRun } from './bot.ts'
+import { again, monkeyRun } from './monkey.ts'
 
 test('replaying a recorded run gives exactly the same result', () => {
   for (let seed = 1; seed <= 20; seed++) {
@@ -24,12 +27,33 @@ test('the lesson, the seed and the inputs all matter', () => {
   assert.notDeepEqual(replay(longDogRun, 3, 0, inputs.slice(0, 5)), real)
 })
 
+test('every garden game replays exactly, within the size limit', () => {
+  for (const id of Object.keys(RANKED) as GameId[]) {
+    let points = 0
+    for (let seed = 1; seed <= 5; seed++) {
+      const r = monkeyRun(id, seed, 90), b = again(id, seed, r.inputs, r.steps, r.over)
+      assert.deepEqual([b.score, b.detail, b.raw], [r.score, r.detail, r.raw], `${id} seed ${seed}`)
+      if (r.over) { const o = replay(RANKED[id], seed, 0, r.inputs); assert.deepEqual([o?.score, o?.detail], [r.score, r.detail], `${id} on the server`) }
+      assert.ok(Number.isSafeInteger(r.score) && Number.isSafeInteger(r.detail), `${id}: ${r.score}, ${r.detail}`)
+      points += r.score
+    }
+    assert.ok(points > 0, `${id} never scored`)
+  }
+})
+
+test('garden games refuse inputs nobody could make', () => {
+  for (const id of Object.keys(RANKED) as GameId[]) for (const bad of [[0, 1e6, 0], [0, 1], [4, 2, 0], [4, 1], [5, 2], [5], [3, 1], [9], [1, 0, 0, 0]]) assert.equal(RANKED[id].start(1, 0).input(bad), false, `${id} ${bad}`)
+})
+
 // If this fails, the rules have changed: raise the game's version, then run the
 // tests once with SAVE_RUNS=1 to save the new result.
 test('the rules have not changed without a new version', () => {
   const file = new URL('./saved-runs.json', import.meta.url)
   const now = [1, 2, 3].map((seed) => replay(longDogRun, seed, seed % 2, botRun(seed, 1500, seed % 2 === 1, true).inputs))
-  const entry = { [longDogRun.id]: { version: longDogRun.version, results: now } }
+  const entry: Record<string, unknown> = { [longDogRun.id]: { version: longDogRun.version, results: now } }
+  for (const id of Object.keys(RANKED) as GameId[]) {
+    entry[RANKED[id].id] = { version: RANKED[id].version, results: [1, 2, 3].map((seed) => { const { score, detail, steps } = monkeyRun(id, seed, 60); return { score, detail, steps } }) }
+  }
   if (process.env.SAVE_RUNS) writeFileSync(file, JSON.stringify(entry, null, 2) + '\n')
   assert.deepEqual(entry, JSON.parse(readFileSync(file, 'utf8')))
 })

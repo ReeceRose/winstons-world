@@ -3,7 +3,10 @@ import { after, before, beforeEach, test } from 'node:test'
 import { cleanName } from '../server/names.ts'
 import { localApi } from '../server/local.ts'
 import { longDogRun } from '../src/long-dog-run/ranked.ts'
+import { LISTINGS } from '../src/leaderboard/games.ts'
+import { RANKED } from '../src/games/ranked.ts'
 import { botRun } from './bot.ts'
+import { monkeyRun } from './monkey.ts'
 
 let local: Awaited<ReturnType<typeof localApi>>
 before(async () => { local = await localApi() })
@@ -86,7 +89,7 @@ test('expired, unknown and out-of-date runs are refused', async () => {
 })
 
 test('oversized and malformed requests are refused', async () => {
-  const big = JSON.stringify({ inputs: Array(40000).fill(1) })
+  const big = JSON.stringify({ inputs: Array(200000).fill(1) })
   assert.equal((await call('POST', 'scores', big)).status, 413)
   // A stream has no length header, so the server has to count.
   const res = await local.api(new Request('http://test/api/scores', { method: 'POST', body: new Blob([big]).stream(), duplex: 'half' } as RequestInit))
@@ -162,4 +165,24 @@ test('only listed games have boards, and each keeps its own scores', async () =>
   await send(await play())
   await sql(`insert into bests select 'another-game', period, player_id, 5, 5, now() from bests`)
   assert.equal((await call('GET', BOARDS)).body.all.length, 1)
+})
+
+test('a stash holds a seed for every game asked for, and each can be ranked', async () => {
+  const wanted = LISTINGS.flatMap(({ game }) => [1, 2].map(() => ({ game: game.id, version: game.version, setup: 0 })))
+  const { status, body } = await call('POST', 'stash', { wanted })
+  assert.equal(status, 200)
+  assert.equal(body.tickets.length, wanted.length)
+  assert.equal(new Set(body.tickets.map((t: any) => t.run)).size, wanted.length)
+  await sql(`update runs set issued_at = issued_at - interval '6 days'`)
+  for (const id of ['snake', 'park', 'bath'] as const) {
+    const t = body.tickets.find((t: any) => t.game === RANKED[id].id), r = monkeyRun(id, t.seed, 120)
+    const { body: sent } = await call('POST', 'scores', { run: t.run, inputs: r.inputs, player: ID(1), name: 'Winston' })
+    if (r.over) assert.deepEqual([sent.score, sent.detail, sent.all], [r.score, r.detail, 1], id)
+  }
+})
+
+test('a stash refuses too many, unknown games, and old rules', async () => {
+  const one = { game: longDogRun.id, version: longDogRun.version, setup: 0 }
+  for (const wanted of [[], 'x', Array(61).fill(one), [{ ...one, game: 'nope' }], [{ ...one, setup: 7 }], [null]]) assert.equal((await call('POST', 'stash', { wanted })).status, 400)
+  assert.deepEqual((await call('POST', 'stash', { wanted: [{ ...one, version: 0 }] })).body, { tickets: [], updated: [longDogRun.id] })
 })

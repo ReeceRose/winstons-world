@@ -1,16 +1,28 @@
+import type { GameId } from './games/list'
 import type { Outfit } from './save'
 
-export type PlaceId = 'wardrobe' | 'run' | 'snake' | 'badger'
+export type PlaceId = 'wardrobe' | 'run' | 'shelf' | GameId
 /** x is in metres along the garden path. */
 export interface Place { id: PlaceId; x: number; name: string; blurb: string; action?: string }
 
+/** The lawn turns to sand here. */
+export const SAND = 43
 export const PLACES: Place[] = [
+  { id: 'park', x: -6.4, name: 'Long Dog Park', blurb: 'Ten long dogs. Outgrow them all.', action: 'Play' },
+  { id: 'shelf', x: -1.6, name: 'Treasure shelf', blurb: 'Everything he has dug up at the beach.' },
   { id: 'wardrobe', x: 3.3, name: 'Winston’s kennel', blurb: 'Swap treats for outfits.', action: 'Open wardrobe' },
   { id: 'run', x: 8, name: 'Long Dog Run', blurb: 'Eat sausages. Get longer. Don’t trip.', action: 'Play' },
-  { id: 'snake', x: 12.7, name: 'Sausage Snake', blurb: 'Coming soon.' },
-  { id: 'badger', x: 17.4, name: 'Badger Patrol', blurb: 'Coming soon. Something is snoring down there.' },
+  { id: 'snake', x: 12.7, name: 'Sausage Snake', blurb: 'Eat, grow, and don’t bump into yourself.', action: 'Play' },
+  { id: 'badger', x: 17.4, name: 'Badger Patrol', blurb: 'Boop them before they pinch the sausages.', action: 'Play' },
+  { id: 'ball', x: 22.1, name: 'Big Ball', blurb: 'Nose the big teal ball into the goal.', action: 'Play' },
+  { id: 'fetch', x: 26.8, name: 'Fetch!', blurb: 'Flick to throw, then steer him under it.', action: 'Play' },
+  { id: 'leaf', x: 31.5, name: 'Leaf Pile Leap', blurb: 'Wind up, leap, flip, fwump.', action: 'Play' },
+  { id: 'pool', x: 36.2, name: 'Paddling Pool Splash', blurb: 'Tap in time to the tune.', action: 'Play' },
+  { id: 'bath', x: 40.9, name: 'Bath Escape', blurb: 'Someone said the B word. Sneak out.', action: 'Play' },
+  { id: 'beach', x: 46.4, name: 'Beach Day', blurb: 'Dig up treasure before the tide comes in.', action: 'Play' },
+  { id: 'surf', x: 51.2, name: 'Surf Sausage', blurb: 'Longer dogs balance better.', action: 'Play' },
 ]
-const START = 1.4, END = 19.6, WALK = 3.3
+const START = -7.6, END = 53, WALK = 4
 
 /** Everything the garden needs from a renderer. */
 export interface GardenView {
@@ -19,6 +31,8 @@ export interface GardenView {
   /** Turns a tap into metres along the path. */
   pick(clientX: number, clientY: number): number
   dress(worn: Outfit): void
+  /** Treasures to put on the shelf. */
+  shelve(finds: string[]): void
   open(): void
   resize(): void
 }

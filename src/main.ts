@@ -2,11 +2,15 @@ import '@fontsource/bagel-fat-one/latin.css'
 import '@fontsource-variable/figtree/wght.css'
 import './style.css'
 import { music, sfx, unlockAudio } from './audio'
-import { Hub, type Place } from './hub'
-import { prepare, take } from './leaderboard/client'
+import type { GameId } from './games/list'
+import type { Arcade } from './games/play'
+import { Hub, PLACES, type Place } from './hub'
+import { CUP } from './games/ball'
+import { catchUp, prepare, take } from './leaderboard/client'
 import { openBoards, showRank } from './leaderboard/screens'
 import type { LongDogRun, Result } from './long-dog-run'
 import { longDogRun } from './long-dog-run/ranked'
+import { keepOffline, saved } from './offline'
 import { ITEMS, persist, save, type Item } from './save'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -50,6 +54,53 @@ function showPrompt(p?: Place) {
 function enter(p: Place) {
   if (p.id === 'run') void startRun()
   else if (p.id === 'wardrobe') { goHome(); openWardrobe() }
+  else if (p.id === 'ball') openBall()
+  else if (p.id !== 'shelf') void startGame(p.id)
+}
+
+/** The garden games. Downloaded the first time one is played. */
+let arcade: Arcade | undefined
+async function startGame(id: GameId, level?: number) {
+  try {
+    const [{ Arcade }] = await Promise.all([import('./games/play'), loadRun()])
+    const ticket = await Arcade.ticket(id, level, 1000)
+    closeAll()
+    show('toast', false)
+    arcade ??= new Arcade({ canvas: $<HTMLCanvasElement>('gl'), calm, say, home: goHome, garden: () => void goGarden() })
+    document.body.dataset.scene = 'game'
+    arcade.start(id, level, ticket)
+    sfx.bark()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+  } catch (e) {
+    console.error(e)
+    goHome()
+    say('The game didn’t load. Check your connection, or try another browser.', true)
+  }
+}
+
+/** Big Ball has levels to practise, and a cup run that counts. */
+function openBall() {
+  let level = 0
+  while (save.stars[level]) level++
+  level %= 12
+  $('g-level').replaceChildren(Object.assign(document.createElement('strong'), { textContent: `Level ${level + 1}` }), Object.assign(document.createElement('span'), { textContent: `One goal, up to three stars. ${save.bests.ball ?? 0} of 36 so far.` }))
+  $('g-level').onclick = () => void startGame('ball', level)
+  $('g-cup').onclick = () => void startGame('ball', CUP)
+  $<HTMLDialogElement>('g-ball').showModal()
+}
+
+/** Every game in one list, for anyone in a hurry. */
+function openGames() {
+  $('g-list').replaceChildren(...PLACES.filter((p) => p.action && p.id !== 'wardrobe').map((p) => {
+    const b = document.createElement('button'), name = document.createElement('strong'), blurb = document.createElement('span'), best = p.id === 'run' ? save.best : save.bests[p.id]
+    name.textContent = p.name
+    blurb.textContent = best ? (p.id === 'ball' ? `${best} stars` : `Best ${best.toLocaleString()}`) : p.blurb
+    b.append(name, blurb)
+    b.onclick = () => { $<HTMLDialogElement>('g-games').close(); enter(p) }
+    return b
+  }))
+  show('g-offline', saved)
+  $<HTMLDialogElement>('g-games').showModal()
 }
 
 function refresh() {
@@ -106,6 +157,7 @@ function closeAll() {
 
 function goHome() {
   closeAll()
+  arcade?.stop()
   show('toast', false)
   run?.goHome()
   run?.resize()
@@ -117,6 +169,9 @@ async function goGarden() {
   try {
     const { garden } = await loadRun()
     closeAll()
+    arcade?.stop()
+    show('toast', false)
+    garden.shelve(save.finds)
     garden.open()
     document.body.dataset.scene = 'hub'
     refresh()
@@ -214,7 +269,9 @@ async function share() {
 }
 
 $('prompt-go').onclick = () => hub.near && enter(hub.near)
-$('start-play').onclick = () => void startRun()
+$('start-play').onclick = openGames
+$('g-ball-close').onclick = () => $<HTMLDialogElement>('g-ball').close()
+$('g-close').onclick = () => $<HTMLDialogElement>('g-games').close()
 $('start-garden').onclick = () => void goGarden()
 $('start-wardrobe').onclick = openWardrobe
 $('home-logo').onclick = goHome
@@ -233,9 +290,11 @@ const JUMP_KEYS = ['Space', 'ArrowUp', 'KeyW']
 const LOW_KEYS = ['ArrowDown', 'KeyS']
 // iOS only accepts the end of a touch as permission to play sound.
 for (const ev of ['pointerdown', 'pointerup', 'touchend']) addEventListener(ev, unlockAudio)
+addEventListener('pointerdown', () => { delete document.body.dataset.keys })
 addEventListener('keydown', (e) => {
+  document.body.dataset.keys = ''
   unlockAudio()
-  if (document.querySelector('dialog[open]')) return
+  if (document.querySelector('dialog[open]') || scene() === 'game') return
   if (e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter')) return
   if ([...JUMP_KEYS, ...LOW_KEYS].includes(e.code)) e.preventDefault()
   if (e.repeat) return
@@ -248,7 +307,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); setPaused(true) }
   } else if (scene() === 'start') {
     if (e.code === 'Escape') closeWardrobe()
-    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); void startRun() }
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); openGames() }
   } else if ([...JUMP_KEYS, 'Enter'].includes(e.code) && hub.near?.action) {
     e.preventDefault()
     enter(hub.near)
@@ -283,7 +342,8 @@ let prev = performance.now()
 function frame(now: number) {
   const dt = Math.min(0.033, Math.max(0, (now - prev) / 1000))
   prev = now
-  if (scene() === 'hub' && run) {
+  if (scene() === 'game') arcade?.frame(dt)
+  else if (scene() === 'hub' && run) {
     const down = (...k: string[]) => (k.some((c) => held.has(c)) ? 1 : 0)
     hub.update(dt, down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA'))
     run.garden.draw(hub, save.best, dt)
@@ -304,7 +364,10 @@ function frame(now: number) {
 refresh()
 requestAnimationFrame(frame)
 prepare(longDogRun.id, setup())
+keepOffline()
+void catchUp()
+addEventListener('online', () => void catchUp())
 // Text painted on 3D signs can't trigger a font load by itself.
 void document.fonts.load('20px "Bagel Fat One"').finally(() => loadRun().catch(() => {}))
 
-if (import.meta.env.DEV) Object.assign(window, { dev: { save, hub, startRun, get run() { return run } } })
+if (import.meta.env.DEV) Object.assign(window, { dev: { save, hub, startRun, startGame, get run() { return run } } })

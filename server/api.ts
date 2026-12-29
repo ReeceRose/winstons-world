@@ -6,8 +6,12 @@ import { cleanName } from './names.ts'
 export type Query = (sql: string, params: unknown[]) => Promise<Record<string, any>[]>
 export interface Options { query: Query; /** Mixed into hashed IP addresses. */ secret: string }
 
-const MAX_BYTES = 64 * 1024
-const SEED_LIFE = '2 hours'
+/** Ten minutes of steady dragging comes to about 180 KB. */
+const MAX_BYTES = 320 * 1024
+/** Long enough for a week away with no signal. */
+const SEED_LIFE = '7 days'
+/** The most seeds one request can ask for. */
+const STASH = 60
 /** Old days stay in the database but are never shown. */
 const TODAY = `to_char(now() at time zone 'utc', 'YYYY-MM-DD')`
 /** Requests a minute from one address. Generous, because a household or school can share one. */
@@ -103,10 +107,29 @@ export function createApi({ query, secret }: Options) {
       `insert into runs (game, seed, rules_version, setup, expires_at) values ($1, $2, $3, $4, now() + $5::interval) returning id`,
       [game.id, seed, version, setup, SEED_LIFE])
     if (randomInt(50) === 0) {
-      await query(`delete from runs where issued_at < now() - interval '2 days'`, [])
+      await query(`delete from runs where issued_at < now() - interval '9 days'`, [])
       await query(`delete from rate_limits where window_start < now() - interval '2 days'`, [])
     }
     return json({ game: game.id, run: id, seed, setup })
+  }
+
+  /** Several seeds at once, for a device to keep in case it goes offline. */
+  async function stash(request: Request) {
+    await limitAddress(request, 'runs')
+    const { wanted } = await body(request)
+    if (!Array.isArray(wanted) || !wanted.length || wanted.length > STASH) throw new Refusal(400, 'bad-request')
+    const rows = [], updated = new Set<string>()
+    for (const w of wanted) {
+      const game = rankedGame(w?.game), { version, setup } = w
+      if (typeof setup !== 'number' || !Number.isInteger(setup) || !game.validSetup(setup)) throw new Refusal(400, 'bad-request')
+      if (version !== game.version) updated.add(game.id)
+      else rows.push({ game: game.id, seed: randomInt(2 ** 31 - 1), version, setup })
+    }
+    const made = rows.length ? await query(
+      `insert into runs (game, seed, rules_version, setup, expires_at)
+       select game, seed, version, setup, now() + $2::interval from jsonb_to_recordset($1::jsonb) as w (game text, seed int, version int, setup int)
+       returning id as run, game, seed, setup`, [JSON.stringify(rows), SEED_LIFE]) : []
+    return json({ tickets: made, updated: [...updated] })
   }
 
   async function saveScore(request: Request) {
@@ -187,6 +210,7 @@ export function createApi({ query, secret }: Options) {
 
   const routes: Record<string, (request: Request) => Promise<Response>> = {
     'POST /api/runs': startRun,
+    'POST /api/stash': stash,
     'POST /api/scores': saveScore,
     'GET /api/boards': readBoards,
     'PUT /api/name': rename,

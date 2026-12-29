@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --test test/*.test.ts",
     "test:browser": "node test/browser/leaderboard.ts",
+    "test:offline": "node test/browser/offline.ts",
     "preview": "vite preview"
   },
   "devDependencies": {

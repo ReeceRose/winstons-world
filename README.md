@@ -6,6 +6,7 @@ He also answers to Winstony, Tony, Tones and Ton.
 
 - [Who Winston is and how to draw him](docs/WINSTON.md)
 - [How Long Dog Run plays](docs/LONG-DOG-RUN.md)
+- [How the garden games play](docs/GARDEN-GAMES.md)
 - [How the leaderboard works](docs/LEADERBOARD.md)
 - [How the code fits together](docs/ARCHITECTURE.md)
 

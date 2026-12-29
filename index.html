@@ -26,11 +26,11 @@
       <h1><img src="/logo.svg" alt="Winston's World" width="967" height="352" /></h1>
       <div id="menu">
         <button class="primary" id="start-play">Play</button>
-        <div class="pair">
+        <div class="trio">
           <button id="start-wardrobe">Wardrobe<span id="menu-treats"></span></button>
-          <button id="start-garden">Garden<span>More places to sniff</span></button>
+          <button id="start-garden">Garden<span>Explore</span></button>
+          <button id="start-boards">Scores<span>Leaderboard</span></button>
         </div>
-        <button id="start-boards">Leaderboard</button>
       </div>
       <section id="wardrobe" aria-labelledby="wardrobe-title" hidden>
         <div class="bar"><h2 id="wardrobe-title">Wardrobe</h2><span id="wardrobe-treats"></span></div>
@@ -58,7 +58,55 @@
       <div><b id="hud-bones">0</b><span>treats</span></div>
       <button class="chip" id="pause-btn">Pause</button>
     </div>
+    <div id="g-hud" class="game-only hud">
+      <div><b></b><span></span></div>
+      <div><b></b><span></span></div>
+      <div><b></b><span></span></div>
+      <button class="chip" id="g-pause-btn">Pause</button>
+    </div>
+    <button id="g-boost" class="game-only">Zoom</button>
     <div id="toast" class="run-only" role="status" hidden></div>
+
+    <dialog id="g-games" aria-labelledby="g-games-title">
+      <h2 id="g-games-title">Pick a game</h2>
+      <div id="g-list" class="g-list"></div>
+      <p class="hint" id="g-offline" hidden>Saved on this device, so you can play with no signal.</p>
+      <div class="actions"><button id="g-close">Close</button></div>
+    </dialog>
+
+    <dialog id="g-ball" aria-labelledby="g-ball-title">
+      <h2 id="g-ball-title">Big Ball</h2>
+      <div class="g-list">
+        <button id="g-level" autofocus></button>
+        <button id="g-cup"><strong>Cup run</strong><span>All twelve levels in a row, for the leaderboard.</span></button>
+      </div>
+      <div class="actions"><button id="g-ball-close">Close</button></div>
+    </dialog>
+
+    <dialog id="g-over" aria-labelledby="g-title">
+      <h2 id="g-title"></h2>
+      <p class="big" id="g-big"></p>
+      <p id="g-detail"></p>
+      <p id="g-best"></p>
+      <div id="g-rank" aria-live="polite"></div>
+      <div class="actions">
+        <button class="primary" id="g-next"></button>
+        <button class="primary" id="g-again">Play again</button>
+        <button class="g-garden">Garden</button>
+        <button class="g-home">Home</button>
+      </div>
+    </dialog>
+
+    <dialog id="g-paused" aria-labelledby="g-paused-title">
+      <h2 id="g-paused-title">Paused</h2>
+      <p>Winston is having a sniff break.</p>
+      <div class="actions">
+        <button class="primary" id="g-resume" autofocus>Keep playing</button>
+        <button id="g-restart">Start over</button>
+        <button class="g-garden">Garden</button>
+        <button class="g-home">Home</button>
+      </div>
+    </dialog>
 
     <dialog id="over" aria-labelledby="over-title">
       <h2 id="over-title"></h2>
@@ -74,8 +122,8 @@
     </dialog>
 
     <dialog id="pause" aria-labelledby="pause-title">
-      <h2 id="pause-title">Sniff break</h2>
-      <p>Winston has found something interesting.</p>
+      <h2 id="pause-title">Paused</h2>
+      <p>Winston is having a sniff break.</p>
       <div class="actions">
         <button class="primary" id="resume" autofocus>Keep running</button>
         <button class="home">Home</button>

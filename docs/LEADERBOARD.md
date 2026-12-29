@@ -15,9 +15,11 @@ There is no login. After their first run, players type a dog's name and, if they
 
 The browser never sends a score that counts. It sends what the player did, and the server plays it again.
 
-1. `POST /api/runs` issues a seed. It works once and lasts two hours. The next one is fetched while a run is being played, so "Run again" never waits.
+1. `POST /api/stash` issues seeds. Each works once and lasts seven days. Every device holds three for each game, topped up as they are used, so starting never waits and games played offline can still be ranked. (`POST /api/runs` issues one at a time, for older copies of the page.)
 2. The game runs in fixed steps of 1/120 s (`src/leaderboard/replay.ts`) and records each input with its step number. Drawing blends between steps, so it is smooth on any screen.
 3. `POST /api/scores` sends the inputs. The server replays them with the same rules, then uses up the seed and saves the score in one statement.
+
+Finished runs wait in the browser until they can be sent, even if the page is closed. Only the best unsent run of each game is kept.
 
 If there is no seed, the game plays as normal and says the run isn't ranked. This stops made-up scores. It doesn't stop a program that plays the game well.
 
@@ -25,8 +27,8 @@ If there is no seed, the game plays as normal and says the run isn't ranked. Thi
 
 ## Limits
 
-- 64 KB a request, and per-minute limits for each address and player. Addresses are stored only as a hash that changes every day, and cleared after about two days.
-- Long Dog Run is ranked on its first 20 minutes.
+- 320 KB a request, and per-minute limits for each address and player. Addresses are stored only as a hash that changes every day, and cleared after about two days.
+- Long Dog Run is ranked on its first 20 minutes, and garden games on their first 5 to 15.
 - A run can't contain more play than the time since its seed was issued.
 - Names are 2 to 16 characters and checked for rude words on the server.
 - "Today" is the UTC day a score arrives.

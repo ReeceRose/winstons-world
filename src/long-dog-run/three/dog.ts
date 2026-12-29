@@ -13,7 +13,7 @@ export type Detail = 'hero' | 'game'
 export interface DogPose {
   len: number
   /** Where the body is, a given distance behind his chest. */
-  at: (behind: number) => { x: number; y: number }
+  at: (behind: number) => { x: number; y: number; /** Only needed when he bends round corners. */ z?: number }
   phase: number
   run: number
   air: boolean
@@ -249,17 +249,19 @@ export class Dog {
     const mid = 0.55 - low * 0.23
     const spine = (b: number) => {
       const q = at(b)
-      return { x: q.x, y: q.y + mid + Math.sin(phase - b * 1.6) * 0.045 * run + Math.sin(t * 2.4 - b) * 0.008, z: b }
+      return { x: q.x, y: q.y + mid + Math.sin(phase - b * 1.6) * 0.045 * run + Math.sin(t * 2.4 - b) * 0.008, z: q.z ?? b }
     }
     // Ducking is a barrel roll that ripples from his chest to his tail.
     const roll = (b: number) => { const k = Math.min(1, Math.max(0, (p.rolled - b * 0.75) / p.rollLength)); return k * k * (3 - 2 * k) * Math.PI * 2 }
     const pos = this.body.attributes.position as THREE.BufferAttribute, nor = this.body.attributes.normal as THREE.BufferAttribute
     const start = -0.24, full = len + 0.5
     const fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), centre = new THREE.Vector3(), across = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
+    /** Which way his body points there. Always straight on in Long Dog Run. */
+    const bendAt = (b: number) => { const q = at(b), n = at(b + 0.15); return q.z === undefined ? 0 : Math.atan2(n.x - q.x, n.z! - q.z) }
     /** Shape and direction of the body a distance behind his chest. */
     const frame = (b: number) => {
       const q = spine(b), n = spine(b + 0.12)
-      fwd.set(n.x - q.x, n.y - q.y, 0.12).normalize()
+      fwd.set(n.x - q.x, n.y - q.y, n.z - q.z).normalize()
       right.crossVectors(Y, fwd).normalize()
       up.crossVectors(fwd, right)
       const turn = roll(Math.max(0, b))
@@ -325,7 +327,10 @@ export class Dog {
       const q = spine(front ? 0.1 : len - 0.06)
       const turn = roll(front ? 0.1 : len - 0.06), c = Math.cos(turn), s = Math.sin(turn)
       const ox = side * (0.17 + low * 0.14), oy = -0.13 + low * 0.1
-      leg.position.set(q.x + ox * c - oy * s, q.y + ox * s + oy * c, q.z)
+      const bent = bendAt(front ? 0.1 : len - 0.06), out = ox * c - oy * s
+      leg.position.set(q.x + out * Math.cos(bent), q.y + ox * s + oy * c, q.z - out * Math.sin(bent))
+      leg.rotation.order = 'YXZ'
+      leg.rotation.y = bent
       leg.scale.y = 1 - low * 0.45
       const swing = Math.sin(phase + (side > 0 ? 0.5 : 0) + (front ? 0 : 2.6)) * 0.95 * run
       leg.rotation.x = p.air ? (front ? 1.15 : -1.15) : swing
@@ -349,7 +354,8 @@ export class Dog {
     for (const lid of this.lids) lid.rotation.x = blink ? -1.55 : 0.6
     const r = spine(len + 0.14)
     this.tail.position.set(r.x, r.y + 0.12, r.z)
-    this.tail.rotation.set(run * 0.55, 0, (roll(len) % (Math.PI * 2)) + Math.sin(t * (pose > 0.5 ? 9 : 13)) * 0.38)
+    this.tail.rotation.order = 'YXZ'
+    this.tail.rotation.set(run * 0.55, bendAt(len), (roll(len) % (Math.PI * 2)) + Math.sin(t * (pose > 0.5 ? 9 : 13)) * 0.38)
 
     if (this.skirt) { const b = at(0); this.skirt.position.set(b.x, b.y, 0) }
     this.bandana.visible = p.bandana
@@ -360,8 +366,8 @@ export class Dog {
     if (this.cape) {
       const cp = this.cape.geometry.attributes.position as THREE.BufferAttribute
       for (let i = 0; i <= 14; i++) for (let j = 0; j <= 6; j++) {
-        const k = i / 14, w = j / 6 - 0.5, q = spine(0.05 + k * len * 0.8)
-        cp.setXYZ(i * 7 + j, q.x + w * (0.52 + k * 0.5), q.y + 0.4 - w * w * 0.9 + k * (0.05 + (0.14 + Math.sin(t * 13 - k * 6 + w * 2) * 0.12) * run), q.z)
+        const k = i / 14, w = j / 6 - 0.5, q = spine(0.05 + k * len * 0.8), wide = w * (0.52 + k * 0.5), bent = bendAt(0.05 + k * len * 0.8)
+        cp.setXYZ(i * 7 + j, q.x + wide * Math.cos(bent), q.y + 0.4 - w * w * 0.9 + k * (0.05 + (0.14 + Math.sin(t * 13 - k * 6 + w * 2) * 0.12) * run), q.z - wide * Math.sin(bent))
       }
       cp.needsUpdate = true
       this.cape.geometry.computeVertexNormals()

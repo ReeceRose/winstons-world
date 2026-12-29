@@ -9,8 +9,11 @@ A TypeScript site built by Vite, plus four small Vercel Functions for the leader
 | `src/save.ts`, `src/audio.ts` | Saved progress and outfits, and synthesised sounds and music |
 | `src/long-dog-run/sim.ts` | The rules. No drawing, sound, storage or browser code |
 | `src/long-dog-run/view.ts` | What the game needs from a renderer |
-| `src/long-dog-run/three/` | The Three.js renderer, and the only place Three.js is used |
+| `src/long-dog-run/three/` | The Three.js renderer |
 | `src/long-dog-run/index.ts` | Joins rules, renderer, sound and saving |
+| `src/games/*.ts` | The rules of each garden game, on the shared base in `rules.ts` |
+| `src/games/three/` | Their scenes, on the shared `stage.ts`. Three.js is allowed here too |
+| `src/games/play.ts` | Joins a garden game's rules, scene, input, sound and dialogs |
 | `src/leaderboard/` | Recording and replaying runs, the list of ranked games, and the leaderboard screens |
 | `api/`, `server/` | The [leaderboard](LEADERBOARD.md)'s server and tables |
 | `test/` | Tests that play the game without a browser |
@@ -50,6 +53,7 @@ The rules, input, sound, saving and tests stay as they are. The 3D models are bu
 
 ## Adding a game
 
-1. Make a folder like `src/long-dog-run/`, with the rules separate from the drawing.
-2. Give its entry in `PLACES` (`src/hub.ts`) an `action`, and open it from `enter()` in `main.ts`.
-3. Test the rules in `test/`. A bot that plays many seeded runs is a good way to prove a course is fair.
+1. Write its rules in `src/games/`, extending `Rules`, and add them to `list.ts`.
+2. Write its scene in `src/games/three/`, extending `Stage`, and add it to `index.ts` there.
+3. Add an entry to `PLACES` in `src/hub.ts`, and something to look at in `three/garden.ts`.
+4. Test the rules in `test/garden-games.test.ts`. A bot that plays many seeded runs is a good way to prove a course is fair.

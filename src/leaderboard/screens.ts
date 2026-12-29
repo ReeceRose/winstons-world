@@ -13,6 +13,7 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTML
 
 const WHY: Record<string, string> = {
   offline: 'Couldn’t reach the leaderboard.',
+  later: 'No connection. This score is saved here, and will be sent when you’re back online.',
   'slow-down': 'Too many tries. Wait a minute, then try again.',
   name: 'Try a different name: 2 to 16 letters or numbers, and nothing rude.',
   updated: 'The game has been updated. Reload to get your runs ranked.',
@@ -61,7 +62,7 @@ export function showRank(el: HTMLElement, game: string, entry?: Entry) {
       const { code } = e as Refused
       if (code === 'name') ask().complain(why(e))
       else if (code === 'updated') say(why(e), reload())
-      else if (code === 'offline' || code === 'slow-down') say(why(e), make('button', { type: 'button', className: 'link', textContent: 'Try again', onclick: () => void submit() }))
+      else if (code === 'offline' || code === 'slow-down') say(code === 'offline' ? WHY.later : why(e), make('button', { type: 'button', className: 'link', textContent: 'Try again', onclick: () => void submit() }))
       else say(why(e))
     }
   }
@@ -94,7 +95,7 @@ function draw() {
   $('board-today').ariaPressed = String(period === 'today')
   $('board-all').ariaPressed = String(period === 'all')
   $('board-who').textContent = save.name ? 'Change name' : 'Add your name'
-  for (const b of $('board-games').children) (b as HTMLElement).ariaPressed = String((b as HTMLElement).dataset.game === game)
+  picker.value = game
   if (!boards) return
   const rows = boards[period]
   $('board-list').replaceChildren(rows.length
@@ -123,12 +124,9 @@ export function openBoards(which = game) {
   return load()
 }
 
-$('board-games').hidden = LISTINGS.length < 2
-$('board-games').replaceChildren(...LISTINGS.map((l) => {
-  const b = make('button', { type: 'button', textContent: l.name, onclick: () => { game = l.game.id; void load() } })
-  b.dataset.game = l.game.id
-  return b
-}))
+const picker = make('select', { ariaLabel: 'Game', onchange: () => { game = picker.value; void load() } },
+  ...LISTINGS.map((l) => make('option', { value: l.game.id, textContent: l.name })))
+$('board-games').replaceChildren(picker)
 $('board-today').onclick = () => { period = 'today'; draw() }
 $('board-all').onclick = () => { period = 'all'; draw() }
 $('board-close').onclick = () => board.close()
