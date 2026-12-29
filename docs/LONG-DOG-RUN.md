@@ -1,0 +1,22 @@
+# Long Dog Run
+
+A three-lane endless runner seen from behind Winston.
+
+| Move | Touch | Keyboard |
+| --- | --- | --- |
+| Change lane | Swipe left or right | ← → or A D |
+| Jump | Swipe up | ↑, W or Space |
+| Duck, or drop fast in the air | Swipe down | ↓ or S |
+| Pause | Pause button | Esc or P |
+
+## Rules
+
+- **Sausages** make him longer, up to 10. Each adds 10% to the distance score, but slows lane changes.
+- **Crashing** costs 3 sausages. Crashing with none ends the run.
+- **Clipping the side of a van** bounces him back and costs 1 sausage. It never ends a run.
+- **Streams** only soak him if his front and back are both over the water, so a long enough Winston walks across.
+- **Vans** can be run along. Ramps lead up to the roofs.
+- **Golden sausages** give five seconds of zoomies: faster, and nothing can stop him.
+- **Treats** are spent in the wardrobe.
+- The street changes from autumn to dusk to snowy night every 650 m, then starts again.
+- Players without a best score get a short lesson at the start.

@@ -2,17 +2,11 @@
 
 Games starring Winston, a chocolate and tan long-haired dachshund with a mohawk.
 
-## Who is Winston?
+He also answers to Winstony, Tony, Tones and Ton.
 
-He answers to all of these, when he feels like it:
-
-- Winston
-- Winstony
-- Tony
-- Tones
-- Ton
-
-What makes him look like Winston, for any new artwork: **the mohawk** (always the focus), long wavy ears, tan eyebrow dots, amber eyes, a brown nose, a white chin and bib, pale fluffy paws and a teal collar.
+- [Who Winston is and how to draw him](docs/WINSTON.md)
+- [How Long Dog Run plays](docs/LONG-DOG-RUN.md)
+- [How the code fits together](docs/ARCHITECTURE.md)
 
 ## Development
 
