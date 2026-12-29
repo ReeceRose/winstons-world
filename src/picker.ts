@@ -1,12 +1,19 @@
 import type { GameId } from './games/list'
+import { RANKED } from './games/ranked'
 import { PLACES, type Place } from './hub'
+import { plays } from './leaderboard/plays'
+import { longDogRun } from './long-dog-run/ranked'
 import { save } from './save'
 
 const files = import.meta.glob<string>('./previews/*', { eager: true, query: '?url', import: 'default' })
 const file = (id: string, type: 'webp' | 'mp4') => files[`./previews/${id}.${type}`]
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
-const GAMES = PLACES.filter((p) => p.action && p.id !== 'wardrobe').sort((a, b) => Number(b.id === 'run') - Number(a.id === 'run')) as (Place & { id: GameId | 'run' })[]
+type Game = Place & { id: GameId | 'run' }
+/** The order for games that have been played equally often. */
+const USUAL = PLACES.filter((p) => p.action && p.id !== 'wardrobe').sort((a, b) => Number(b.id === 'run') - Number(a.id === 'run')) as Game[]
+const count = (g: Game) => plays(g.id === 'run' ? longDogRun.id : RANKED[g.id].id)
+let games = USUAL
 
 /** Clips already downloaded. Safari won't play a video straight from the offline copy, but it will play one from memory. */
 let first: Promise<unknown> = Promise.resolve()
@@ -45,7 +52,7 @@ async function play(i: number) {
   video.pause()
   video.remove()
   video.className = ''
-  const src = await clip(GAMES[i].id).catch(() => undefined)
+  const src = await clip(games[i].id).catch(() => undefined)
   if (playing !== i || !$<HTMLDialogElement>('g-games').open) return
   // This one isn't here and there is no signal, but others may have been saved.
   if (!src) { if (chosen < 0 && ++missed < cards.length) next(); return }
@@ -77,7 +84,9 @@ export function openPicker(pick: (p: Place) => void, calm: boolean, engine: Prom
   first = engine
   missed = 0
   const dialog = $<HTMLDialogElement>('g-games')
-  cards = GAMES.map((p, i) => {
+  // Most played first. Only sorted as it opens, so cards never move under a finger.
+  games = [...USUAL].sort((a, b) => count(b) - count(a))
+  cards = games.map((p, i) => {
     const best = p.id === 'run' ? save.best : save.bests[p.id]
     const still = Object.assign(document.createElement('img'), { src: file(p.id, 'webp'), alt: '' })
     const shot = tag('span', 'shot', still)

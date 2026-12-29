@@ -11,6 +11,7 @@ import { replay } from '../../src/leaderboard/replay.ts'
 import type { GameId } from '../../src/games/list.ts'
 import { RANKED } from '../../src/games/ranked.ts'
 import { longDogRun } from '../../src/long-dog-run/ranked.ts'
+import { quiet } from './quiet.ts'
 
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -27,6 +28,7 @@ async function visit(browser: Browser, width: number, height: number, api?: Hand
   // Each visitor has their own address, so they don't share a rate limit.
   const extraHTTPHeaders = { 'x-forwarded-for': `10.0.0.${++visitors}` }
   const context = await browser.newContext({ extraHTTPHeaders, viewport: { width, height }, hasTouch: width < 1000, reducedMotion: 'reduce' })
+  await quiet(context)
   const page = await context.newPage()
   page.setDefaultTimeout(30_000)
   page.on('pageerror', (e) => problems.push(e.message))
@@ -185,6 +187,165 @@ async function trouble(engine: string, browser: Browser, how: string, api: Handl
   console.log(`✔ ${engine}: plays normally with the leaderboard ${how}`)
 }
 
+/** Every way of stopping a run without losing it: each must reach the board. */
+async function leaving(engine: string, browser: Browser) {
+  const { context, page } = await visit(browser, 1280, 720)
+  const saved = () => page.waitForResponse((r) => r.url().endsWith('/api/scores'))
+  const check = async (how: string, response: ReturnType<typeof saved>, game: string) => {
+    const r = await response
+    assert.equal(r.status(), 200, `${how}: ${await r.text()}`)
+    const { score } = await r.json() as { score: number }
+    assert.ok(score > 0, how)
+    await page.waitForFunction((g) => !JSON.parse(localStorage.getItem('winstons-world-board')!).unsent.some((e: any) => e.game === g), game)
+    return score
+  }
+  const dog = async () => {
+    await page.waitForFunction(() => document.body.dataset.scene === 'run' && Number(document.querySelector('#hud-score')!.textContent) > 20)
+  }
+  const surf = async () => {
+    await page.click('#start-play'); await page.click('#g-cards button:has(strong:text-is("Surf Sausage"))')
+    await surfing()
+  }
+  const surfing = () => page.waitForFunction(() => document.body.dataset.scene === 'game' && !document.querySelector('dialog[open]') && Number(document.querySelector('#g-hud b')!.textContent) > 10)
+
+  // Without a name, the score waits for one.
+  await surf()
+  await page.keyboard.press('Escape'); await page.click('#g-paused .g-home')
+  assert.equal(await page.textContent('#start-who'), 'Add your name to save your score')
+  await page.click('#start-who')
+  await page.fill('#player [name=dog]', 'Leaver')
+  let sent = saved()
+  await page.click('#player .primary')
+  await check('named later', sent, 'surf-sausage')
+
+  await surf()
+  await page.keyboard.press('Escape'); sent = saved(); await page.click('#g-paused .g-garden')
+  await check('Garden', sent, 'surf-sausage')
+  await page.click('#home-logo')
+
+  await surf()
+  await page.keyboard.press('Escape'); sent = saved(); await page.click('#g-restart')
+  await check('Start over', sent, 'surf-sausage')
+  await surfing()
+  sent = saved(); await page.reload()
+  await check('page closed', sent, 'surf-sausage')
+  await page.waitForSelector('body.ready')
+
+  // Past the lesson, so that leaving counts.
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('winstons-world')!); s.best = 1; localStorage.setItem('winstons-world', JSON.stringify(s)) })
+  await page.reload(); await page.waitForSelector('body.ready')
+  await pickRun(page); await dog()
+  await page.keyboard.press('Escape'); sent = saved(); await page.click('#pause .home')
+  const score = await check('Home from Long Dog Run', sent, 'long-dog-run')
+  // The board shows it straight away.
+  await page.click('#start-boards')
+  await page.selectOption('#board-games select', 'long-dog-run')
+  await page.waitForSelector('#board .you')
+  assert.equal(Number((await page.locator('#board .you td').last().textContent())!.replace(/\D/g, '')), score)
+  await context.close()
+  console.log(`✔ ${engine}: Home, Garden, Start over and closing the page all save the score`)
+}
+
+/** Seeds from a database that has since been wiped are swapped before they can spoil a run. */
+async function forgotten(engine: string, browser: Browser) {
+  const { context, page } = await visit(browser, 1280, 720)
+  const swap = () => page.evaluate(() => {
+    const b = JSON.parse(localStorage.getItem('winstons-world-board')!)
+    for (const s of b.seeds) s.run = crypto.randomUUID()
+    localStorage.setItem('winstons-world-board', JSON.stringify(b))
+    return b.seeds.map((s: any) => s.run) as string[]
+  })
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('winstons-world-board') ?? '{}').seeds?.length)
+  const old = await swap()
+  await page.reload(); await page.waitForSelector('body.ready')
+  await page.waitForFunction((old) => { const { seeds } = JSON.parse(localStorage.getItem('winstons-world-board')!); return seeds.length >= old.length && !seeds.some((s: any) => old.includes(s.run)) }, old)
+  await pickRun(page); await crash(page)
+  await page.fill('#over [name=dog]', 'Fresh')
+  await page.click('#over .who .primary')
+  await page.waitForSelector('#over .rank')
+  await context.close()
+  console.log(`✔ ${engine}: seeds the server has forgotten are replaced`)
+}
+
+/** Walking about the garden by touch only opens a game when its button is pressed. */
+async function garden(engine: string, browser: Browser) {
+  const { context, page } = await visit(browser, 393, 852)
+  const at = () => page.evaluate(() => { const { hub } = (window as any).dev; return { x: hub.x as number, near: hub.near?.id as string | undefined, scene: document.body.dataset.scene } })
+  const settled = () => page.waitForFunction(() => Math.abs((window as any).dev.hub.v) < 0.01)
+  await page.tap('#start-garden')
+  await page.waitForFunction(() => document.body.dataset.scene === 'hub')
+  await page.waitForTimeout(500)
+  assert.equal((await at()).near, undefined)
+  assert.equal(await page.isVisible('#prompt-go'), false)
+  await shot(page, `${engine}-garden-1-open`)
+
+  // Tap the Long Dog Run gate.
+  await page.touchscreen.tap(375, 480)
+  await page.waitForFunction(() => (window as any).dev.hub.near?.id === 'run')
+  await settled(); await page.waitForTimeout(400)
+  assert.deepEqual(await at().then(({ near, scene }) => ({ near, scene })), { near: 'run', scene: 'hub' })
+  assert.equal(await page.isVisible('dialog[open]'), false)
+  await shot(page, `${engine}-garden-2-gate`)
+
+  // Hold to walk past several games, then let go.
+  const { x } = await at()
+  await page.mouse.move(370, 480); await page.mouse.down()
+  await page.waitForFunction((x) => (window as any).dev.hub.x > x + 9, x)
+  await page.mouse.up(); await settled()
+  const stopped = await at()
+  assert.equal(stopped.scene, 'hub')
+  await page.waitForTimeout(400)
+  assert.ok(Math.abs((await at()).x - stopped.x) < 0.1, 'he kept walking')
+  // Holding him still must not make him jitter, or walk to the game beside him.
+  await page.evaluate(() => { (window as any).dev.hub.x = 18.3 }); await page.waitForTimeout(1200)
+  await page.mouse.move(196, 480); await page.mouse.down(); await page.waitForTimeout(900)
+  assert.ok(Math.abs((await at()).x - 18.3) < 0.1, 'he wandered off')
+  await page.mouse.up()
+
+  await page.evaluate(() => (window as any).dev.hub.walkTo(12.7))
+  await page.waitForFunction(() => (window as any).dev.hub.near?.id === 'snake')
+  await page.tap('#prompt-go')
+  await page.waitForFunction(() => document.body.dataset.scene === 'game')
+  await context.close()
+  console.log(`✔ ${engine}: the garden can be explored by touch`)
+}
+
+/** Treats and outfits follow the player, and stay behind when someone else signs in. */
+async function pockets(engine: string, browser: Browser) {
+  const email = `${engine}-treats@example.com`
+  const has = (page: Page, text: string) => page.waitForFunction((t) => document.querySelector('#menu-treats')!.textContent === t, text)
+  const join = async (page: Page, name: string, email: string) => {
+    await page.click('#start-who')
+    await page.fill('#player [name=dog]', name); await page.fill('#player [name=email]', email)
+    await page.click('#player .primary')
+    await page.waitForFunction((n) => document.querySelector('#start-who')!.textContent === `Playing as ${n}`, name)
+  }
+  const a = await visit(browser, 393, 852), b = await visit(browser, 393, 852)
+  // A save from before treats were shared: 300 left after buying the party hat.
+  await a.page.evaluate(() => localStorage.setItem('winstons-world', JSON.stringify({ treats: 300, owned: ['jumper', 'party'], worn: { head: 'party' } })))
+  await a.page.reload(); await a.page.waitForSelector('body.ready')
+  await has(a.page, '300 treats')
+  const synced = a.page.waitForResponse((r) => r.url().endsWith('/api/treats') && r.ok())
+  await join(a.page, 'Anna', email); await synced
+  await join(b.page, 'Anna', email); await has(b.page, '300 treats')
+
+  // Spend on one, and the other finds out.
+  const bought = b.page.waitForResponse((r) => r.url().endsWith('/api/treats') && r.ok())
+  await b.page.click('#start-wardrobe'); await b.page.click('.item:has-text("Santa hat")'); await bought
+  await a.page.reload(); await a.page.waitForSelector('body.ready'); await has(a.page, '50 treats')
+  await a.page.reload(); await a.page.waitForSelector('body.ready'); await has(a.page, '50 treats')
+  await a.page.click('#start-wardrobe')
+  assert.match(await a.page.textContent('.item:has-text("Santa hat")') ?? '', /Put on/)
+  await a.page.click('#wardrobe-close')
+
+  // Someone else in the family, then back again.
+  await join(a.page, 'Ben', `other-${email}`); await has(a.page, '0 treats')
+  assert.deepEqual(await a.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('winstons-world')!); return [s.owned, s.worn] }), [['jumper'], {}])
+  await join(a.page, 'Anna', email); await has(a.page, '50 treats')
+  await a.context.close(); await b.context.close()
+  console.log(`✔ ${engine}: treats and outfits follow the player`)
+}
+
 // Everything at once. Chromium needs its newer headless mode to draw with the GPU.
 const started = Date.now()
 const [blink, safari] = await Promise.all([chromium.launch({ channel: 'chromium' }), webkit.launch()])
@@ -192,6 +353,10 @@ await Promise.all([
   ...SIZES.flatMap(([w, h]) => [flow('chromium', blink, w, h), flow('webkit', safari, w, h)]),
   match('chromium', blink), match('webkit', safari),
   matchGarden('chromium', blink), matchGarden('webkit', safari),
+  leaving('chromium', blink), leaving('webkit', safari),
+  garden('chromium', blink), garden('webkit', safari),
+  pockets('chromium', blink), pockets('webkit', safari),
+  forgotten('chromium', blink), forgotten('webkit', safari),
   trouble('chromium', blink, 'down', (r) => r.abort()),
   trouble('chromium', blink, 'broken', (r) => r.fulfill({ status: 500, body: '<html>' })),
   trouble('webkit', safari, 'too slow to answer', () => {}),

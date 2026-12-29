@@ -14,6 +14,7 @@ import { PoolRules } from '../src/games/pool.ts'
 import type { GameEvent, Rules, Touch } from '../src/games/rules.ts'
 import { SnakeRules } from '../src/games/snake.ts'
 import { SEA, SurfRules } from '../src/games/surf.ts'
+import { DEEP, HALF as COURT, TennisRules, WIND } from '../src/games/tennis.ts'
 import { seeded } from './bot.ts'
 
 const DT = 1 / 120
@@ -274,6 +275,92 @@ test('Sausage Bowling: everyone takes turns, and gets ten frames', () => {
     assert.equal(g.score, Math.max(...g.frames.map((_, i) => g.total(i))))
     if (n > 1) assert.match(g.ending().title, /wins!|draw/)
   }
+})
+
+/** Plays tennis with aim from -1 to 1, a power, and hands that are out by up to `shaky` seconds. */
+function rally(seed: number, shaky: number, plan: (g: TennisRules) => [number, number], secs = 600) {
+  const g = new TennisRules({ random: seeded(seed) }), hands = seeded(seed + 50)
+  let due = 0, when = 0, power = 0
+  for (let i = 0; i < secs / DT && !g.finished; i++) {
+    if (g.phase === 'coming' && g.due !== due) { const [aim, p] = plan(g); due = g.due; power = p; when = due - WIND + aim * g.margin + (hands() + hands() - 1) * shaky }
+    if (g.phase === 'coming' && when && g.t >= when) { g.start(power); when = 0 }
+    g.update(DT)
+  }
+  return g
+}
+const median = (f: (seed: number) => number) => Array.from({ length: 21 }, (_, i) => f(i + 1)).sort((a, b) => a - b)[10]
+
+test('Garden Tennis: better timing lasts longer, and nobody is out at once', () => {
+  const hits = (shaky: number) => median((s) => rally(s, shaky, () => [0, 0.4]).sides[0].hits)
+  const [child, casual, good] = [hits(0.28), hits(0.17), hits(0.1)]
+  assert.ok(child >= 12 && child * 1.4 < casual && casual * 1.4 < good, `${child}, ${casual}, ${good}`)
+  assert.ok(median((s) => rally(s, 0.17, () => [0, 0.4]).t) > 45)
+})
+
+test('Garden Tennis: hitting hard away from the badger beats him far more often than hitting at him', () => {
+  const wins = (plan: (g: TennisRules) => [number, number]) => median((s) => { const { wins, hits } = rally(s, 0.03, plan, 60).sides[0]; return (wins * 100) / hits })
+  const smash = wins((g) => [g.badger.x > 0 ? -0.65 : 0.65, 1]), soft = wins(() => [0, 0.2])
+  assert.ok(smash > 30 && smash > soft * 2, `${smash}%, ${soft}%`)
+})
+
+test('Garden Tennis: early goes left, late goes right, and only a hard shot goes out', () => {
+  const shot = (aim: number, power: number) => {
+    const g = new TennisRules({ random: seeded(3) })
+    while (g.phase !== 'coming') g.update(DT)
+    while (g.t < g.due - WIND + aim * g.margin) g.update(DT)
+    g.start(power)
+    while (!g.swing.hit) g.update(DT)
+    return g.land
+  }
+  for (const power of [0, 0.5, 1]) assert.ok(shot(-0.6, power).x < -1 && shot(0.6, power).x > 1)
+  for (const aim of [-1.2, 1.2]) {
+    assert.ok(Math.abs(shot(aim, 0.4).x) <= COURT && Math.abs(shot(aim, 1).x) > COURT)
+    assert.ok(Math.abs(shot(aim, 1).z) < DEEP)
+  }
+})
+
+test('Garden Tennis: waving at the ball does not work', () => {
+  for (const gap of [0.1, 0.3, 0.6]) {
+    const score = median((s) => {
+      const g = new TennisRules({ random: seeded(s) })
+      for (let next = 0; !g.finished; g.update(DT)) if (g.t > next) { g.start(0.5); next = g.t + gap }
+      return g.score
+    })
+    assert.ok(score < 5, `every ${gap} s scored ${score}`)
+  }
+})
+
+test('Garden Tennis: a swipe swings once, and a faster one swings harder', () => {
+  const swipe = (steps: number) => {
+    const g = new TennisRules({ random: seeded(1) })
+    let swings = 0, was = g.swing
+    g.press(at(0, 0))
+    for (let i = 1; i <= 40; i++) { g.update(DT); if (i % 2 === 0) g.drag(at(0, 0, Math.min(1, i / steps) * 0.4)); if (g.swing !== was) { swings++; was = g.swing } }
+    g.release(at(0, 0, 0.4))
+    return { swings, power: g.swing.power }
+  }
+  const slow = swipe(40), fast = swipe(8)
+  assert.deepEqual([slow.swings, fast.swings], [1, 1])
+  assert.ok(fast.power > 0.9 && slow.power < 0.3, `${fast.power}, ${slow.power}`)
+  const g = new TennisRules({ random: seeded(1) }), was = g.swing
+  g.press(at(0, 0)); g.update(DT); g.drag(at(0, 0, 0.02)); g.update(DT); g.release(at(0, 0, 0.02))
+  assert.equal(g.swing, was, 'a tap is not a swing')
+})
+
+test('Garden Tennis: the first miss is free, then two players take turns until both are out', () => {
+  const alone = new TennisRules({ random: seeded(2) })
+  while (alone.phase !== 'point') alone.update(DT)
+  assert.equal(alone.sides[0].balls, 3)
+  const g = new TennisRules({ random: seeded(2), level: 2 }), order: number[] = []
+  play(g, 300, () => {
+    if (g.phase === 'ready') { order.push(g.up); g.press(at(0, 0)); g.release() }
+    // Winston hits one ball, and Tony two.
+    else if (g.phase === 'coming' && g.side.hits <= g.up && g.t >= g.due - WIND - 0.02) g.start(0.3)
+  })
+  assert.ok(g.finished)
+  assert.deepEqual(order, [0, 1, 0, 1, 0, 1])
+  assert.deepEqual(g.sides.map((s) => s.balls), [0, 0])
+  assert.match(g.ending().title, /wins!|draw/)
 })
 
 test('every game ends once, repeats from its seed, and uses no browser code', () => {

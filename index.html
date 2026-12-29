@@ -128,11 +128,22 @@
       <div class="actions"><button id="g-bowl-close">Close</button></div>
     </dialog>
 
+    <dialog id="g-tennis" aria-labelledby="g-tennis-title">
+      <h2 id="g-tennis-title">Garden Tennis</h2>
+      <div class="g-list">
+        <button data-players="0" autofocus><strong>Just me</strong><span>Outlast the badger, for the leaderboard.</span></button>
+        <button data-players="2"><strong>2 players</strong><span>Take turns on this device. Best score wins.</span></button>
+      </div>
+      <p class="hint">Winston does the running. You time the swipe.</p>
+      <div class="actions"><button id="g-tennis-close">Close</button></div>
+    </dialog>
+
     <dialog id="g-over" aria-labelledby="g-title">
       <h2 id="g-title"></h2>
       <p class="big" id="g-big"></p>
       <p id="g-detail"></p>
       <p id="g-best"></p>
+      <div id="g-treats" class="reward" hidden></div>
       <div id="g-rank" aria-live="polite"></div>
       <div class="actions">
         <button class="primary" id="g-next"></button>
@@ -158,6 +169,7 @@
       <p class="big" id="over-score"></p>
       <p id="over-detail"></p>
       <p id="over-best"></p>
+      <div id="over-treats" class="reward" hidden></div>
       <div id="over-rank" aria-live="polite"></div>
       <div class="actions">
         <button class="primary" id="again" autofocus>Run again</button>

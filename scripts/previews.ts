@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
-const GAMES = ['run', 'bowl', 'park', 'snake', 'badger', 'ball', 'fetch', 'leaf', 'pool', 'bath', 'beach', 'surf'] as const
+const GAMES = ['run', 'bowl', 'tennis', 'park', 'snake', 'badger', 'ball', 'fetch', 'leaf', 'pool', 'bath', 'beach', 'surf'] as const
 const OUT = 'src/previews', FPS = 30, SECONDS = 3.4
 const asked = process.argv.slice(2), list = GAMES.filter((g) => !asked.length || asked.includes(g))
 
@@ -19,7 +19,7 @@ const browser = await chromium.launch({ channel: 'chromium' })
 mkdirSync(OUT, { recursive: true })
 
 async function shoot(id: (typeof GAMES)[number]) {
-  const wide = id === 'run' || id === 'bowl', [w, h] = wide ? [960, 420] : [480, 270]
+  const wide = id === 'run' || id === 'bowl', [w, h] = wide ? [960, 420] : [800, 450]
   let frames: string[] | undefined
   for (let seed = 1; !frames && seed <= 12; seed++) {
     const page = await browser.newPage({ viewport: { width: 960, height: wide ? 420 : 540 }, deviceScaleFactor: 2 })

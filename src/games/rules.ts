@@ -2,7 +2,7 @@
 export interface Spot { x: number; z: number }
 /** Where a finger is: on the ground, and on the screen from -1 to 1 (up is positive). */
 export interface Touch extends Spot { sx: number; sy: number }
-export type Sound = 'jump' | 'treat' | 'munch' | 'bark' | 'bump' | 'splash' | 'zoom' | 'over' | 'dig' | 'boing' | 'squeak'
+export type Sound = 'jump' | 'treat' | 'munch' | 'bark' | 'bump' | 'splash' | 'zoom' | 'over' | 'dig' | 'boing' | 'squeak' | 'pock'
 export type GameEvent =
   | { type: 'sound'; name: Sound }
   | { type: 'say'; text: string; hint?: boolean }

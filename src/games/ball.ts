@@ -92,7 +92,7 @@ export class BallRules extends Rules {
       this.stars = this.starsAt(this.clock)
       const points = Math.round(clamp((100 * this.par) / this.clock, 10, 300))
       this.score = this.cup ? this.score + points : this.stars
-      this.treats += this.stars * (this.cup ? 1 : 3)
+      this.treats += this.stars
       this.say(this.cup ? `GOAL! +${points}` : 'GOAL!'); this.sound('bark'); this.buzz()
       for (const c of ['#ffd34d', '#1c94a6', '#e8536f']) this.burst(ball.x, 1, ball.z, c, 12)
       if (this.cup && this.level < LEVELS.length - 1) { this.pause = 1.1; this.sound('zoom') } else this.end('zoom')

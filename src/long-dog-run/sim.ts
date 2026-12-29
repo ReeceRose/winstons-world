@@ -1,4 +1,4 @@
-import { LANE, RAMP, ROOF, VAN } from './layout.ts'
+import { LANE, RAMP, ROOF, STAGE_LEN, VAN } from './layout.ts'
 
 const GRAVITY = 25
 const JUMP = 9
@@ -6,19 +6,27 @@ const DUCK_TIME = 0.75
 const BASE_LEN = 1.5
 const PER_SAUSAGE = 0.55
 const MAX_SAUSAGES = 10
-/** A crash costs this many sausages. With none left, the run ends. */
-const CRASH_COST = 3
+/** Metres before another bandana or golden sausage can turn up. */
+const BANDANA_GAP = 1100, GOLD_GAP = 700
+/** The most a crash can cost, from the fourth street on. */
+const MAX_COST = 5
+const STREET_TREATS = 10
 
 export type LessonTopic = 'lane' | 'jump' | 'duck' | 'sausage' | 'stream'
 export type SimEvent =
   | { type: 'jump' | 'bone' | 'zoomies' | 'bandana' | 'saved' | 'bonk' | 'crash' | 'splash' | 'over' | 'finished' }
   | { type: 'sausage'; max: boolean }
   | { type: 'lost'; sausages: number }
+  | { type: 'street'; street: number; points: number; treats: number }
   | { type: 'lesson'; about: LessonTopic }
 
 export interface Block {
   kind: 'van' | 'jump' | 'duck'
-  lane: number; z: number; len: number; ramp: boolean; v: number
+  /** Between lanes while it rolls. */
+  lane: number
+  z: number; len: number; ramp: boolean; v: number
+  /** Set for something rolling from side to side, in lanes a second. */
+  roll?: number
   /** 0..1, so a renderer can vary how it looks. */
   look: number
   /** Set once it has been knocked away. x, y and z are offsets, spin is in radians. */
@@ -83,6 +91,8 @@ export class Sim {
   /** Lane and distance where the last obstacle leaves him. */
   private way = 0
   private clearZ = 12
+  private bandanaZ = 150
+  private goldZ = 250
   private lessons: { z: number; about: LessonTopic }[] = []
   private trail: { d: number; x: number; h: number }[] = [{ d: -20, x: 0, h: 0 }]
   private emit: (e: SimEvent) => void
@@ -112,6 +122,9 @@ export class Sim {
     this.spawnZ = 215
     this.clearZ = 186
   }
+
+  /** Still in the first-run lesson. */
+  get learning() { return this.lessons.length > 0 }
 
   // Input
   move(dir: -1 | 1) {
@@ -163,12 +176,16 @@ export class Sim {
   private spawn() {
     const hard = Math.min(1, this.d / 1800)
     const z = this.spawnZ
+    // Which street this lands on, from 0. It decides what can turn up.
+    const street = Math.floor(z / STAGE_LEN)
     const lanes = this.shuffled()
     const small = (): 'jump' | 'duck' => (this.random() < 0.55 ? 'jump' : 'duck')
     const roll = this.random()
     // The lane to come in by, and the lane he ends up in.
-    let enter = lanes[0], used = 1
-    if (roll < 0.2) {
+    let enter = lanes[0], used = 1, leave: number | undefined
+    if (street > 0 && this.random() < Math.min(0.6, 0.2 + 0.07 * street)) {
+      [enter, used, leave] = this.special(street, z, lanes)
+    } else if (roll < 0.2) {
       // Vans in one or two lanes, something small in the open one.
       enter = lanes[2]
       this.van(lanes[0], z, false)
@@ -201,12 +218,6 @@ export class Sim {
       this.stream(z, w)
       this.row(enter, z + w + 2, 3)
       used = w
-    } else if (roll < 0.76 + 0.12 * hard) {
-      // Someone is driving the wrong way.
-      enter = lanes[1]
-      this.van(lanes[0], z + 12, false, -7)
-      this.row(enter, z, 6)
-      used = 22
     } else {
       this.row(enter, z, 6)
       this.add(small(), lanes[1], z + 4)
@@ -214,16 +225,69 @@ export class Sim {
       used = 9
     }
     this.lead(enter, z)
-    this.way = enter
+    this.way = leave ?? enter
     this.clearZ = z + used
 
-    // Tighter as he speeds up, with a gentle first stretch.
-    const rest = this.speed * (0.98 - 0.16 * hard) + 2 + Math.max(0, 5 - this.d * 0.03)
+    // Tighter as he speeds up, with a gentle first stretch. It never quite stops getting tighter.
+    const far = Math.max(0, z - 1800), late = far / (far + 6000)
+    const rest = this.speed * (0.98 - 0.16 * hard - 0.26 * late) + 2 + Math.max(0, 5 - this.d * 0.03)
     const s = this.random(), mid = z + used + rest * 0.5
-    if (s < 0.05 && this.d > 250) this.drop('gold', lanes[2], mid, 0.8)
-    else if (s < 0.1 && this.d > 150 && !this.bandana) this.drop('bandana', lanes[2], mid, 0.8)
-    else if (s < 0.48) this.drop('sausage', lanes[Math.floor(this.random() * 3)], mid)
+    if (s < 0.05) {
+      if (z > this.goldZ) { this.drop('gold', lanes[2], mid, 0.8); this.goldZ = z + GOLD_GAP }
+    } else if (s < 0.1) {
+      if (z > this.bandanaZ && !this.bandana) { this.drop('bandana', lanes[2], mid, 0.8); this.bandanaZ = z + BANDANA_GAP }
+    } else if (s < 0.1 + Math.max(0.14, 0.34 - 0.04 * street)) this.drop('sausage', lanes[Math.floor(this.random() * 3)], mid)
     this.spawnZ = z + used + rest
+  }
+
+  /**
+   * Each street brings one of these, and keeps those from the streets before.
+   * The newest is the likeliest. Returns the lane to come in by, the length and the lane he leaves by.
+   */
+  private special(street: number, z: number, lanes: number[]): [enter: number, used: number, leave: number] {
+    const newest = Math.min(street, 5)
+    const pick = this.random() < 0.4 ? newest : 1 + Math.floor(this.random() * newest)
+    if (pick === 1) {
+      // Someone is driving the wrong way.
+      this.van(lanes[0], z + 12, false, -7)
+      this.row(lanes[1], z, 6)
+      return [lanes[1], 22, lanes[1]]
+    }
+    if (pick === 2) {
+      // Hurdles across the whole street: over then under, or under then over.
+      const n = street > 6 && this.random() < 0.5 ? 3 : 2, gap = this.speed * 0.85
+      let kind: 'jump' | 'duck' = this.random() < 0.5 ? 'jump' : 'duck'
+      for (let i = 0; i < n; i++) {
+        for (const l of [-1, 0, 1]) this.add(kind, l, z + i * gap)
+        kind = kind === 'jump' ? 'duck' : 'jump'
+      }
+      return [lanes[0], (n - 1) * gap, lanes[0]]
+    }
+    if (pick === 3) {
+      // Vans with one way through, which moves over a lane each time.
+      const step = VAN + this.speed * 0.6, first = lanes[0]
+      let open = first
+      for (let i = 0; i < 3; i++) {
+        for (const l of [-1, 0, 1]) if (l !== open) this.van(l, z + i * step, false)
+        this.row(open, z + i * step + 1, 4)
+        if (i < 2) open = open ? 0 : this.random() < 0.5 ? -1 : 1
+      }
+      return [first, 2 * step + VAN, open]
+    }
+    if (pick === 4) {
+      // Rolling from kerb to kerb. Jump them, or time it.
+      const n = street > 6 ? 3 : 2, gap = this.speed * 0.8
+      for (let i = 0; i < n; i++) {
+        const side = this.random() < 0.5 ? -1 : 1
+        this.blocks.push({ kind: 'jump', lane: side, z: z + i * gap, len: 0.6, ramp: false, v: 0, roll: -side * (0.8 + this.random() * 0.5), look: this.random() })
+      }
+      return [lanes[0], (n - 1) * gap, lanes[0]]
+    }
+    // Rush hour: two lanes of oncoming vans.
+    this.van(lanes[0], z + 12, false, -7)
+    this.van(lanes[1], z + 24, false, -7)
+    this.row(lanes[2], z, 8)
+    return [lanes[2], 34, lanes[2]]
   }
 
   /** Where the body is, a distance behind the chest. The rear follows the path the front took. */
@@ -265,12 +329,14 @@ export class Sim {
       return
     }
 
-    const base = 14 + 12 * Math.min(1, this.d / 2600)
+    // Quick to build at first, then slower and slower, but it never stops.
+    const base = 14 + 22 * (this.d / (this.d + 3600)), street = this.street
     this.zoom = Math.max(0, this.zoom - dt)
     this.safe = Math.max(0, this.safe - dt)
     this.duck = Math.max(0, this.duck - dt)
     this.speed += ((this.zoom > 0 ? base * 1.45 : base) - this.speed) * Math.min(1, dt * 4)
     this.d += this.speed * dt
+    if (this.street > street) this.arrive()
     this.phase += dt * (9 + this.speed * 0.55)
     this.score += this.speed * dt * this.multiplier * 1.5
     this.len += (BASE_LEN + this.sausages * PER_SAUSAGE - this.len) * Math.min(1, dt * 7)
@@ -304,7 +370,13 @@ export class Sim {
     while (this.trail.length > 2 && this.trail[1].d < this.d - this.len - 1.5) this.trail.shift()
 
     while (this.spawnZ < this.d + 115) this.spawn()
-    for (const b of this.blocks) if (b.v && !b.hit && b.z - this.d < 50) b.z += b.v * dt
+    for (const b of this.blocks) if (!b.hit && b.z - this.d < 50) {
+      b.z += b.v * dt
+      if (b.roll) {
+        b.lane += b.roll * dt
+        if (b.lane > 1) { b.lane = 1; b.roll = -b.roll } else if (b.lane < -1) { b.lane = -1; b.roll = -b.roll }
+      }
+    }
     this.collide()
     this.clean()
   }
@@ -316,7 +388,7 @@ export class Sim {
       const s = this.streams.find((s) => rear + 0.1 > s.z && this.d < s.z + s.w)
       if (s) {
         this.emit({ type: 'splash' })
-        if (this.safe <= 0) this.mishap(CRASH_COST)
+        if (this.safe <= 0) this.mishap(this.crashCost)
         if (!this.over) { this.vy = 8; this.grounded = false }
       }
     }
@@ -353,7 +425,7 @@ export class Sim {
         this.emit({ type: 'saved' })
         continue
       }
-      this.mishap(CRASH_COST)
+      this.mishap(this.crashCost)
       if (this.over) return
     }
 
@@ -375,18 +447,25 @@ export class Sim {
 
   private fling(b: Block) { b.hit = { x: 0, y: 0, z: 0, spin: 0, vx: (this.random() < 0.5 ? -1 : 1) * 7, vy: 11 } }
 
+  private arrive() {
+    const points = this.street * 100
+    this.score += points
+    this.bones += STREET_TREATS
+    this.emit({ type: 'street', street: this.street + 1, points, treats: STREET_TREATS })
+  }
+
+  /** Clipping a van costs 1 and never ends a run. A crash he can't pay for does. */
   private mishap(cost: number) {
     this.shake = Math.max(this.shake, 0.8)
-    if (this.sausages === 0) {
+    if (this.sausages < cost) {
       this.over = true
       this.ending = 1
       this.emit({ type: 'over' })
       return
     }
-    const lost = Math.min(cost, this.sausages)
-    this.sausages -= lost
+    this.sausages -= cost
     this.safe = Math.max(this.safe, cost === 1 ? 0.7 : 1.5)
-    this.emit({ type: 'lost', sausages: lost })
+    this.emit({ type: 'lost', sausages: cost })
   }
 
   private clean() {
@@ -396,7 +475,13 @@ export class Sim {
     this.pickups = this.pickups.filter((p) => p.z > gone)
   }
 
-  /** Every sausage adds 0.2, up to three times the points. */
-  get multiplier() { return 1 + this.sausages * 0.2 }
+  /** How many streets he has finished. */
+  get street() { return Math.floor(this.d / STAGE_LEN) }
+  /** Sausages lost in a crash. One more on each street, up to a limit. */
+  get crashCost() { return Math.min(MAX_COST, 2 + this.street) }
+  /** The next crash would end the run. */
+  get risky() { return !this.bandana && this.sausages < this.crashCost }
+  /** Every sausage adds 0.2, and every street finished adds 0.5. */
+  get multiplier() { return 1 + this.sausages * 0.2 + this.street * 0.5 }
   lengthCm(n = this.sausages) { return 55 + n * 12 }
 }

@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as exact from '../src/leaderboard/exact.ts'
 import { LISTINGS } from '../src/leaderboard/games.ts'
-import { replay } from '../src/leaderboard/replay.ts'
+import { Recording, replay } from '../src/leaderboard/replay.ts'
 import { longDogRun } from '../src/long-dog-run/ranked.ts'
 import type { GameId } from '../src/games/list.ts'
 import { RANKED } from '../src/games/ranked.ts'
@@ -65,6 +65,21 @@ test('a run is ranked on its first part if it goes on too long', () => {
   for (const i of inputs) if ((at += i[0]) < 1200) early.push(i)
   assert.equal(replay(short, 1, 0, early)?.seconds, 10)
   assert.equal(replay(short, 1, 0, inputs), undefined)
+})
+
+test('a run left early is ranked on what he had done by then', () => {
+  for (const id of Object.keys(RANKED) as GameId[]) for (const seconds of [3, 20, 45]) {
+    const r = monkeyRun(id, 7, seconds)
+    if (r.over) continue
+    const o = replay(RANKED[id], 7, 0, r.inputs, r.steps)
+    assert.deepEqual([o?.score, o?.detail, o?.seconds], [r.score, r.detail, r.steps / 120], `${id} after ${seconds} s`)
+  }
+  // Pausing and leaving adds inputs on the very step he left at.
+  const rec = new Recording(longDogRun, longDogRun.start(5, 0))
+  for (let i = 0; i < 100; i++) rec.step()
+  rec.input(2)
+  assert.deepEqual(replay(longDogRun, 5, 0, rec.inputs, rec.left), { ...rec.play.result(), seconds: 100 / 120 })
+  assert.equal(replay(longDogRun, 5, 0, rec.inputs, 99), undefined)
 })
 
 test('the exact maths is close to the real thing', () => {

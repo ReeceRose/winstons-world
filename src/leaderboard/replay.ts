@@ -70,19 +70,27 @@ export class Recording<P extends Play = Play> {
     this.play.step()
     if (!this.play.over) this.steps++
   }
+
+  /** The step the player has got to, if the game isn't over. The server stops its replay there. */
+  get left() { return this.play.over ? undefined : this.steps }
 }
 
 export interface Outcome { score: number; detail: number; seconds: number }
 
-/** Plays a recorded run again. Returns undefined if it can't be a real one. */
-export function replay(game: RankedGame, seed: number, setup: number, inputs: Input[]): Outcome | undefined {
+/**
+ * Plays a recorded run again. Returns undefined if it can't be a real one.
+ * `left` is the step the player left at, for a run that wasn't played to its end.
+ */
+export function replay(game: RankedGame, seed: number, setup: number, inputs: Input[], left = Infinity): Outcome | undefined {
   const play = game.start(seed, setup), most = game.maxSeconds * STEPS_PER_SECOND
   let steps = 0, next = 0, due = inputs[0]?.[0]
   while (!play.over && steps < most) {
+    // Before stopping, because the last inputs can land on the step he left at.
     while (due === steps && next < inputs.length) {
       if (!play.input(inputs[next].slice(1))) return
       if (++next < inputs.length) due += inputs[next][0]
     }
+    if (steps >= left) break
     play.step()
     steps++
   }

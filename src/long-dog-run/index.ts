@@ -1,5 +1,5 @@
 import { music, sfx } from '../audio'
-import { persist, save } from '../save'
+import { earn, persist, save } from '../save'
 import { Recording, STEP } from '../leaderboard/replay'
 import { DogRun, longDogRun, MOVES, type Move } from './ranked'
 import { Sim, type SimEvent } from './sim'
@@ -8,6 +8,7 @@ import { ThreeGarden } from './three/garden'
 import { createView } from './three/view'
 import type { GardenView } from '../hub'
 import type { Entry, Ticket } from '../leaderboard/client'
+import { syncTreats } from '../leaderboard/client'
 import type { RunView } from './view'
 
 export interface Result { score: number; metres: number; longest: number; bones: number; newBest: boolean
@@ -19,6 +20,8 @@ export interface Options {
   touch: boolean
   calm: boolean
   onOver: (r: Result) => void
+  /** The player left before the end. The entry is missing if there is nothing to rank. */
+  onLeave: (entry?: Entry) => void
   say: (text: string, hint?: boolean) => void
 }
 
@@ -29,6 +32,9 @@ const LESSONS = {
   sausage: ['Sausages make you longer', 'Sausages make you longer'],
   stream: ['Longer than the stream? Walk across!', 'Longer than the stream? Walk across!'],
 }
+
+/** What each street brings, from the second on. After these he just gets faster. */
+const STREETS = ['Wrong-way vans!', 'Double hurdles!', 'Van zigzag!', 'Runaway balls!', 'Rush hour!']
 
 const MOVING = ['d', 'x', 'h', 'len', 'phase', 'low', 'side', 't', 'shake', 'ending'] as const
 type Moving = Record<(typeof MOVING)[number], number>
@@ -55,6 +61,8 @@ export class LongDogRun {
   private view: RunView
   private recording?: Recording<DogRun>
   private ticket?: Ticket
+  /** From the start of a run until its score has been counted. */
+  private playing = false
   /** Time not yet played by the rules, always less than one step. */
   private spare = 0
   private before?: Moving
@@ -69,6 +77,7 @@ export class LongDogRun {
 
   /** With a ticket the run can be ranked. Without one it plays just the same. */
   start(ticket?: Ticket) {
+    this.leave()
     music.start()
     this.home = false
     this.ticket = ticket
@@ -76,10 +85,12 @@ export class LongDogRun {
       emit: (e) => this.on(e), lesson: ticket ? ticket.setup === 1 : save.best === 0, endDelay: this.o.calm ? 0.5 : 1.7,
     }))
     this.sim = this.recording.play.sim
+    this.playing = true
     this.spare = 0
     this.before = undefined
   }
   goHome() {
+    this.leave()
     music.stop()
     this.home = true
     this.recording = this.before = undefined
@@ -118,19 +129,43 @@ export class LongDogRun {
         if (!calm) navigator.vibrate?.(e.sausages === 1 ? 25 : 70)
         break
       case 'over': music.stop(); sfx.over(); if (!calm) navigator.vibrate?.(70); break
+      case 'street': sfx.zoom(); say(`Street ${e.street}! ${STREETS[e.street - 2] ?? 'Faster!'}`); break
       case 'lesson': say(LESSONS[e.about][touch ? 0 : 1], true); break
       case 'finished': this.finish(); break
     }
   }
 
-  private finish() {
+  /** The run so far, for the leaderboard. Nothing if it started without a seed, or he is still learning. */
+  entry(): Entry | undefined {
+    const { ticket, recording, sim } = this, score = Math.floor(sim.score)
+    if (!ticket || !recording || !this.playing || !score || (sim.learning && !sim.over)) return
+    return { ...ticket, inputs: recording.inputs, score, left: recording.left }
+  }
+
+  private bank() {
     const s = this.sim, score = Math.floor(s.score), longest = s.lengthCm(s.longest)
-    const newBest = score > save.best
     save.best = Math.max(save.best, score)
     save.longest = Math.max(save.longest, longest)
-    save.treats += s.bones
+    // Treats are for runs played to the end.
+    if (s.over) earn(s.bones)
     persist()
-    this.o.onOver({ score, metres: Math.floor(s.d), longest, bones: s.bones, newBest,
-      entry: this.ticket && this.recording && { ...this.ticket, inputs: this.recording.inputs, score } })
+    void syncTreats()
+    return { score, longest }
+  }
+
+  /** Counts a run that is stopped before its game over screen. */
+  private leave() {
+    if (!this.recording || !this.playing) return
+    const entry = this.entry()
+    // Leaving during the lesson counts for nothing, so the next run teaches it again.
+    if (!this.sim.learning || this.sim.over) this.bank()
+    this.playing = false
+    this.o.onLeave(entry)
+  }
+
+  private finish() {
+    const s = this.sim, before = save.best, entry = this.entry(), { score, longest } = this.bank()
+    this.playing = false
+    this.o.onOver({ score, metres: Math.floor(s.d), longest, bones: s.bones, newBest: score > before, entry })
   }
 }

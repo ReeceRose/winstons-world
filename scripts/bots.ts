@@ -13,6 +13,7 @@ import type { PoolRules } from '../src/games/pool.ts'
 import type { Rules, Touch } from '../src/games/rules.ts'
 import { PIT, type SnakeRules } from '../src/games/snake.ts'
 import type { SurfRules } from '../src/games/surf.ts'
+import { WIND, type TennisRules } from '../src/games/tennis.ts'
 import type { Move } from '../src/long-dog-run/ranked.ts'
 import type { Sim } from '../src/long-dog-run/sim.ts'
 import { think } from '../test/bot.ts'
@@ -85,6 +86,14 @@ const BOTS: { [K in GameId]: () => Bot<never> } = {
   bowl: (): Bot<BowlRules> => ({
     play: (r) => { if (r.phase === 'aim' && r.t > 0.6) { r.x = 0.3; r.bowl(0.7, 0, 0.6) } },
     until: (r) => r.phase === 'result' && r.strikes > 0, after: 0.7, zoom: 1, still: 0.52,
+  }),
+  tennis: (): Bot<TennisRules> => ({
+    // Side to side, then a smash away from the badger.
+    play: (r) => {
+      const smash = r.rally > 3, aim = smash ? (r.badger.x > 0 ? -0.7 : 0.7) : r.rally % 2 ? 0.5 : -0.5
+      if (r.phase === 'coming' && r.swing.t > 0.5 && r.t >= r.due - WIND + aim * r.margin) r.start(smash ? 1 : 0.5)
+    },
+    until: (r) => r.phase === 'point' && r.won && r.rally > 4, after: 0.7, zoom: 1.15, low: -0.3, still: 0.3,
   }),
   fetch: (): Bot<FetchRules> => ({
     play: (r) => {

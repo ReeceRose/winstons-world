@@ -49,6 +49,8 @@ export const sfx = {
   splash: () => noise(1800, 0.45, 0.4),
   dig: () => noise(900, 0.09, 0.22),
   boing: () => tone('sine', 190, 420, 0.14, 0.2),
+  /** A racket meeting a ball. */
+  pock: () => { noise(2600, 0.06, 0.45); tone('triangle', 620, 280, 0.08, 0.2) },
   squeak: () => { tone('square', 900, 1500, 0.07, 0.05); tone('square', 1400, 800, 0.09, 0.05, 0.08) },
   zoom: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f * 1.02, 0.16, 0.14, i * 0.07)),
   over: () => [440, 392, 330].forEach((f, i) => tone('triangle', f, f * 0.97, 0.26, 0.13, i * 0.18)),

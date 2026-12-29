@@ -55,6 +55,44 @@ test('a long Winston walks across a stream that soaks a short one', () => {
   }
 })
 
+test('a crash he cannot pay for ends the run, and costs more on later streets', () => {
+  for (const [metres, cost] of [[0, 2], [660, 3], [1310, 4], [5000, 5]]) for (const spare of [-1, 0]) {
+    const sim = new Sim()
+    sim.d = metres
+    sim.sausages = cost + spare
+    assert.equal(sim.crashCost, cost)
+    assert.equal(sim.risky, spare < 0)
+    sim.blocks.push({ kind: 'jump', lane: 0, z: sim.d + 5, len: 0.6, ramp: false, v: 0, look: 0 })
+    for (let i = 0; i < 40; i++) sim.update(DT)
+    assert.equal(sim.over, spare < 0, `${sim.sausages} sausages at ${metres} m`)
+    if (!sim.over) assert.equal(sim.sausages, 0)
+  }
+})
+
+test('every street is announced once and is worth more', () => {
+  const { sim, events } = play(3, true, 3000)
+  const streets = events.flatMap((e) => (e.type === 'street' ? [e] : []))
+  assert.deepEqual(streets.map((e) => e.street), [2, 3, 4, 5])
+  assert.deepEqual(streets.map((e) => e.points), [100, 200, 300, 400])
+  assert.ok(sim.multiplier >= 3)
+})
+
+test('it keeps getting faster', () => {
+  const speed = (d: number) => { const sim = new Sim(); sim.d = d; sim.safe = 9; for (let i = 0; i < 90; i++) { sim.safe = 9; sim.update(DT) } return sim.speed }
+  const speeds = [0, 1000, 2600, 5000, 10000, 20000].map(speed)
+  for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] > speeds[i - 1] + 0.5, speeds.join(', '))
+})
+
+test('things that roll stay on the street', () => {
+  const sim = new Sim({ random: seeded(2) })
+  let seen = 0
+  for (let i = 0; i < 60 * 300; i++) {
+    sim.safe = 9; sim.update(DT)
+    for (const b of sim.blocks) if (b.roll) { seen++; assert.ok(Math.abs(b.lane) <= 1) }
+  }
+  assert.ok(seen > 0)
+})
+
 test('the bandana saves him from one crash, and only one', () => {
   const events: string[] = []
   const sim = new Sim({ emit: (e) => events.push(e.type) })

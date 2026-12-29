@@ -1,5 +1,5 @@
 import { save } from '../save'
-import { become, catchUp, keep, outdated, readBoards, Refused, rename, send, waiting, type Boards, type Entry, type Row } from './client'
+import { become, catchUp, keep, nameless, outdated, readBoards, Refused, rename, send, waiting, type Boards, type Entry, type Row } from './client'
 import { listing, LISTINGS } from './games'
 import { loader } from '../loader'
 
@@ -78,15 +78,24 @@ export function showRank(el: HTMLElement, game: string, entry?: Entry) {
       }
       greet()
       await submit()
+      // Runs of other games may have been waiting for a name too.
+      void catchUp()
     })
     fill(who.form)
     return who
   }
 
-  if (entry) keep(entry)
+  keep(entry)
   if (!waiting(game)) say(outdated ? WHY.updated : 'Not ranked: the leaderboard couldn’t be reached.', ...(outdated ? [reload()] : []))
   else if (save.name && save.player) void submit()
   else ask()
+}
+
+/** For a run that was left before it ended, so there is no game over screen. */
+export function leaveRun(entry?: Entry) {
+  keep(entry)
+  greet()
+  void catchUp()
 }
 
 // The boards
@@ -122,6 +131,13 @@ async function load() {
   draw()
   list.replaceChildren(loader('Fetching the scores…'))
   try {
+    // A run that has only just ended should be on it.
+    let late = false
+    const sending = catchUp()
+    await Promise.race([sending, new Promise((done) => setTimeout(done, 2000))])
+    void sending.then((saved) => { if (saved && late && mine === asked && board.open) void load() })
+    late = true
+    if (mine !== asked) return
     const got = await readBoards(game)
     if (mine !== asked) return
     boards = got
@@ -144,7 +160,7 @@ $('board-today').onclick = () => { period = 'today'; draw() }
 $('board-all').onclick = () => { period = 'all'; draw() }
 $('board-close').onclick = () => board.close()
 /** The main screen says who is playing on this device. */
-function greet() { $('start-who').textContent = save.name ? `Playing as ${save.name}` : 'Add your name' }
+function greet() { $('start-who').textContent = save.name ? `Playing as ${save.name}` : nameless() ? 'Add your name to save your score' : 'Add your name' }
 greet()
 
 $('start-who').onclick = $('board-who').onclick = () => {

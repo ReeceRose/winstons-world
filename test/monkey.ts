@@ -36,6 +36,16 @@ export function monkeyRun(id: GameId, seed: number, seconds: number) {
         rec.input(...inputs.touch(id, 'release', touch(0, 0, sx + off, paw() * 0.4)))
         continue
       }
+      if (id === 'tennis') {
+        if (g.phase === 'coming' && g.due - g.t < 0.1 && g.swing.t > 0.3) {
+          for (let k = Math.floor(paw() * 10); k > 0; k--) rec.step()
+          const fast = 0.05 + paw() * 0.3
+          rec.input(...inputs.touch(id, 'press', touch(0, 0, -0.2, 0)))
+          for (let n = 1; n < 4; n++) { for (let k = 0; k < 3; k++) rec.step(); rec.input(...inputs.touch(id, 'drag', touch(0, 0, -0.2 + n * fast, 0.03 * n))) }
+          rec.input(...inputs.touch(id, 'release', touch(0, 0, -0.2 + 3 * fast, 0.1)))
+        }
+        rec.step(); continue
+      }
       if (id === 'leaf') { if (p < 0.12) { finger = !finger; rec.input(...inputs.act(finger)) } }
       else if (id !== 'badger' && id !== 'pool') {
         if (!finger) { rec.input(...inputs.touch(id, 'press', aim ?? any)); finger = true }

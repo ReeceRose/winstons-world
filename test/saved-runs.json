@@ -1,21 +1,21 @@
 {
   "long-dog-run": {
-    "version": 1,
+    "version": 2,
     "results": [
       {
-        "score": 5303,
-        "detail": 175,
-        "seconds": 94.875
+        "score": 6727,
+        "detail": 139,
+        "seconds": 89.775
       },
       {
-        "score": 5468,
-        "detail": 163,
-        "seconds": 93.55
+        "score": 7866,
+        "detail": 175,
+        "seconds": 92.56666666666666
       },
       {
-        "score": 6581,
+        "score": 6753,
         "detail": 175,
-        "seconds": 104.06666666666666
+        "seconds": 90.925
       }
     ]
   },
@@ -236,6 +236,26 @@
         "score": 84,
         "detail": 1,
         "steps": 7600
+      }
+    ]
+  },
+  "garden-tennis": {
+    "version": 1,
+    "results": [
+      {
+        "score": 43,
+        "detail": 13,
+        "steps": 7498
+      },
+      {
+        "score": 88,
+        "detail": 18,
+        "steps": 7467
+      },
+      {
+        "score": 70,
+        "detail": 20,
+        "steps": 7461
       }
     ]
   }

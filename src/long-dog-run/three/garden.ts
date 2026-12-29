@@ -5,6 +5,7 @@ import type { Outfit } from '../../save'
 import { board } from '../../games/three/surf'
 import { launcher } from '../../games/three/fetch'
 import { pin } from '../../games/three/bowl'
+import { racket, tennisNet } from '../../games/three/tennis'
 import { pool } from '../../games/three/pool'
 import { net } from '../../games/three/ball'
 import { bucket, FOUND, football, palm, parasol, pup, tub } from '../../games/three/things'
@@ -49,20 +50,20 @@ export class ThreeGarden implements GardenView {
     lawn.position.set(10, -0.03, -30)
     this.scene.add(lawn)
     const stones = curved({ map: pathMap }), slab = new THREE.PlaneGeometry(2.9, 3.4).rotateX(-Math.PI / 2).rotateY(Math.PI / 2)
-    for (let i = -6; i < 22; i++) {
+    for (let i = -7; i < 22; i++) {
       const m = solid(slab, stones)
       m.castShadow = false
       m.position.set(i * 3.4, 0, 0)
       this.scene.add(m)
     }
-    for (let i = -3; i < 5; i++) {
+    for (let i = -4; i < 5; i++) {
       add(fences[0], i * 8 + 4, -4.6, Math.PI / 2, 1, false)
       add(hedges[0], i * 8 + 4, -5.6, Math.PI / 2)
       add(trees[(i + 6) % 3][0], i * 8 + 1, -8.2, i, 1.05)
       add(trees[(i + 7) % 3][0], i * 8 + 5.4, -10.5, i * 2, 1.25)
       if (i < 4) add(houses[(i + 8) % 4][0], i * 11 + 5, -19, -Math.PI / 2, 1.1)
     }
-    for (const x of [-13.7, -8.8, -4, 1, 5.9, 10.5, 15.1, 19.7, 24.4, 29.1, 33.8, 38.6]) add(lamps[0], x, -3.6)
+    for (const x of [-18.4, -13.7, -8.8, -4, 1, 5.9, 10.5, 15.1, 19.7, 24.4, 29.1, 33.8, 38.6]) add(lamps[0], x, -3.6)
     for (const [x, z, k] of [[5.6, 2.6, 0.8], [10.4, -2.9, 1], [15.2, 2.9, 0.9], [-0.4, 2.4, 0.7], [20.2, -2.8, 1], [29.4, 2.7, 0.9], [33.6, 2.5, 0.8]]) add(heaps[0], x, z, x, k)
 
     for (let i = 0; i < 56; i++) add(flowers[i % 3], -3 + i * 0.78 + Math.sin(i * 5) * 0.3, 2 + ((i * 7) % 5) * 0.62, i, 0.9 + (i % 4) * 0.12, false)
@@ -93,6 +94,10 @@ export class ThreeGarden implements GardenView {
     this.sign('SURF SAUSAGE', spot('surf') + 0.7, 1.55, -2.2, 2.1)
 
     add(parkGate, spot('park'), -2.3); this.sign('LONG DOG PARK', spot('park'), 2.3, -2.1, 2.3)
+    add(court, spot('tennis'), -2.2); add(tennisNet(1.35, 0.62), spot('tennis'), -2.3)
+    const bat = add(racket('#1c94a6'), spot('tennis') - 1.15, -1.6, 0.2, 1.15); bat.rotation.z = 1.25; bat.rotation.x = -0.3
+    for (const [x, z] of [[0.55, -1.5], [0.95, -1.75]]) add(FOUND.tennis, spot('tennis') + x, z, x, 0.85)
+    this.sign('GARDEN TENNIS', spot('tennis'), 1.85, -2.8, 2.3)
     add(alley, spot('bowl'), -2.2)
     for (const [x, z] of [[0, -1.7], [-0.27, -2.15], [0.27, -2.15], [-0.54, -2.6], [0, -2.6], [0.54, -2.6]]) add(pin, spot('bowl') + x, z, 0, 0.95).position.y = 0.14
     this.sign('SAUSAGE BOWLING', spot('bowl'), 1.95, -2.85, 2.5)
@@ -223,6 +228,8 @@ const parkGate = (() => {
   for (const x of [-1.5, 1.5]) for (const y of [0.25, 0.6]) parts.push({ g: ball(0.38, 12), c: '#5f9a4c', p: [x, y, 0] })
   return mergeGeometries([bake(parts), pup('#f0ddbb', '#c98b52').scale(0.8, 0.8, 0.8).translate(0.1, 0, -0.1)])
 })()
+/** A corner of a tennis court. */
+const court = bake([{ g: box(3, 0.03, 2.2), c: '#9bd16c', p: [0, 0.01, 0] }, ...[-1, 1].map((x): Part => ({ g: box(0.07, 0.035, 2.2), c: '#fdfdf2', p: [x * 1.2, 0.012, 0] })), { g: box(2.46, 0.035, 0.07), c: '#fdfdf2', p: [0, 0.012, 1] }])
 /** The end of a bowling lane. */
 const alley = bake([
   ...[0, 1, 2, 3, 4].map((i): Part => ({ g: box(0.38, 0.14, 2.4), c: ['#e0ad6b', '#d8a05c', '#e6b678'][i % 3], p: [(i - 2) * 0.38, 0.07, 0] })),

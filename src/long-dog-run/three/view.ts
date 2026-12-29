@@ -4,7 +4,7 @@ import type { Outfit } from '../../save'
 import type { Block, Pickup, Sim, SimEvent, Stream } from '../sim'
 import type { CreateView, RunView, ViewOptions } from '../view'
 import { Dog } from './dog'
-import { PROPS } from './props'
+import { PROPS, ROLLER } from './props'
 import { adapt, fit, shared } from './renderer'
 import { bentSprite, glowSprite } from './sky'
 import { Street, themeAt } from './street'
@@ -81,6 +81,7 @@ class ThreeView implements RunView {
     if (e.type === 'sausage') this.burst(sim, 0.8, sim.d + 0.7, '#ffd98a', 9, 0.6)
     if (e.type === 'bone') this.burst(sim, 0.6, sim.d + 0.6, '#fff4dc', 2, 0.45)
     if (e.type === 'splash') this.burst(sim, 0.3, sim.d - sim.len / 2, '#a9e2f3', 16)
+    if (e.type === 'street') this.burst(sim, 1.4, sim.d + 2, '#ffd23c', 18)
     if (e.type === 'crash') this.burst(sim, 0.8, sim.d + 0.5, '#fff4dc', 12)
   }
 
@@ -116,6 +117,7 @@ class ThreeView implements RunView {
     for (const b of sim.blocks) {
       const m = mesh(b, makeBlock)
       m.position.set(b.lane * LANE + (b.hit?.x ?? 0), b.hit?.y ?? 0, -b.z - (b.hit?.z ?? 0))
+      if (b.roll) m.children[0].rotation.z = (-b.lane * LANE) / ROLLER
       if (b.hit) m.rotation.set(-7 * b.hit.spin, 0, 4 * b.hit.spin)
     }
     for (const s of sim.streams) mesh(s, makeStream).position.set(0, 0.03, -s.z - s.w / 2)
@@ -174,6 +176,13 @@ class ThreeView implements RunView {
 function makeBlock(b: Block) {
   const theme = themeAt(b.z)
   if (b.kind === 'duck') return solid(PROPS.duck[theme])
+  if (b.roll) {
+    // Turns about its middle, so it sits inside a group that stays on the ground.
+    const g = new THREE.Group(), m = solid(PROPS.roller[theme])
+    m.position.set(0, ROLLER, -0.3)
+    g.add(m)
+    return g
+  }
   if (b.kind === 'jump') return solid(PROPS.jump[theme][b.look < 0.5 ? 0 : 1])
   const g = new THREE.Group()
   g.add(solid(PROPS.vans[theme][Math.floor(b.look * 3)]))

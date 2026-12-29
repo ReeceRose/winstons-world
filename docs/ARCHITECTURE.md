@@ -1,6 +1,6 @@
 # Architecture
 
-A TypeScript site built by Vite, plus four small Vercel Functions for the leaderboard. Progress is stored in the player's browser, and the games work without the server.
+A TypeScript site built by Vite, plus a few small Vercel Functions for the leaderboard. Progress is stored in the player's browser, treats and outfits are shared between their devices, and the games work without the server.
 
 | Path | Job |
 | --- | --- |
@@ -9,7 +9,10 @@ A TypeScript site built by Vite, plus four small Vercel Functions for the leader
 | `src/chatter.ts` | What Winston says on the start screen and in the garden, and when |
 | `src/picker.ts`, `src/previews/` | The game picker, and the clips it plays |
 | `src/loader.ts` | The loading picture, and downloading the 3D engine |
-| `src/save.ts`, `src/audio.ts` | Saved progress and outfits, and synthesised sounds and music |
+| `src/items.ts` | The outfits and their prices |
+| `src/games/pay.ts` | What each garden game's treats are worth |
+| `src/reward.ts` | The treats earned, on the game over screens |
+| `src/save.ts`, `src/audio.ts` | Saved progress, and synthesised sounds and music |
 | `src/long-dog-run/sim.ts` | The rules. No drawing, sound, storage or browser code |
 | `src/long-dog-run/view.ts` | What the game needs from a renderer |
 | `src/long-dog-run/three/` | The Three.js renderer |

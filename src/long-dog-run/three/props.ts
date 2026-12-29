@@ -51,6 +51,18 @@ const hay = bake([
   ...lantern(0, 0.22).map((p): Part => ({ ...p, p: [p.p![0], p.p![1] + 0.6, p.p![2]] })),
 ])
 
+/** How big the rolling things are, from their middle. */
+export const ROLLER = 0.46
+const rollers = [
+  // A beach ball, a pumpkin and a snowball, each marked so the rolling shows.
+  bake([{ g: ball(ROLLER, 18), c: '#fff4dc' }, ...[0, 1, 2].map((i): Part => ({ g: new THREE.TorusGeometry(ROLLER - 0.05, 0.085, 8, 24), c: ['#cf3b2e', '#1c94a6', '#f2b63a'][i], r: [0, (i * Math.PI) / 3, 0] }))]),
+  bake([
+    ...[0, 1, 2, 3, 4, 5].map((i): Part => ({ g: ball(ROLLER * 0.62, 12), c: i % 2 ? '#e27a26' : '#f08c33', s: [1, 1.4, 1], p: [Math.cos((i * Math.PI) / 3) * 0.17, 0, Math.sin((i * Math.PI) / 3) * 0.17] })),
+    { g: tube(0.05, 0.07, 0.2, 6), c: '#5b6b35', p: [0, ROLLER - 0.02, 0] },
+  ]),
+  bake([{ g: ball(ROLLER, 16), c: '#ffffff' }, ...[0, 1, 2, 3, 4].map((i): Part => ({ g: ball(0.13, 8), c: '#c3d3ee', p: [Math.cos(i * 1.257) * 0.36, Math.sin(i * 1.257) * 0.36, 0.14] }))]),
+]
+
 /** Geometry for everything he can hit or eat. The front face sits at z = 0. */
 export const PROPS = {
   /** One list per theme. */
@@ -78,6 +90,7 @@ export const PROPS = {
     { g: box(0.62, 1.25, 0.07), c: '#cf3b2e', p: [-0.63, 1.56, -0.2] }, { g: box(0.62, 1.3, 0.07), c: '#fffaf0', p: [0.02, 1.53, -0.2] }, { g: box(0.6, 1.22, 0.07), c: '#1c94a6', p: [0.66, 1.57, -0.2] },
     { g: box(0.62, 0.14, 0.08), c: '#fff4dc', p: [-0.63, 1.4, -0.2] }, { g: box(0.6, 0.14, 0.08), c: '#fff4dc', p: [0.66, 1.4, -0.2] },
   ]), ghosts, candyGate],
+  roller: rollers,
   stream: new THREE.BoxGeometry(LANE * 3 + 0.7, 0.04, 1),
   bandana: bake([
     { g: new THREE.CylinderGeometry(0.42, 0.42, 0.06, 3), c: '#ef7d22', r: [Math.PI / 2, Math.PI, 0] }, { g: new THREE.CylinderGeometry(0.26, 0.26, 0.08, 3), c: '#ffb566', r: [Math.PI / 2, Math.PI, 0] },

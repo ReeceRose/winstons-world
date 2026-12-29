@@ -28,6 +28,6 @@ Check new artwork against this list, most important first.
 6. **Paws and tail.** Fluffy, pale tan paws, and a feathery tail that curls upwards.
 7. **Collar.** Teal in the games.
 
-Things he owns or likes that could appear in a game: a big teal football, a paddling pool, tennis balls, piles of autumn leaves, an orange gingham bandana, a green Christmas jumper. He looks unimpressed by baths.
+Things he owns or likes that could appear in a game: a big teal football, a paddling pool, tennis balls (his favourite is half yellow `#f3c622`, half green `#2a673d`), piles of autumn leaves, an orange gingham bandana, a green Christmas jumper. He looks unimpressed by baths.
 
 His photos are personal and stay out of this repository.

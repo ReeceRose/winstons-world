@@ -125,6 +125,8 @@ header {
 :is(#hud, #g-hud) div { background: var(--cream); border-radius: 14px; padding: 6px 13px; display: flex; flex-direction: column; min-width: 62px; }
 :is(#hud, #g-hud) b { font-size: 1.3rem; line-height: 1.1; white-space: nowrap; }
 :is(#hud, #g-hud) span { font-size: .8rem; }
+/* Too short to survive another crash. */
+#hud-len.risky { color: var(--sausage); }
 :is(#hud, #g-hud) button { margin-left: auto; pointer-events: auto; }
 
 #toast {
@@ -136,6 +138,8 @@ header {
   font-size: clamp(1.05rem, 4.4vw, 1.7rem); -webkit-text-stroke: 0; color: var(--fur); background: var(--cream);
   padding: 10px 22px; border-radius: 16px; white-space: normal; width: max-content; max-width: calc(100vw - 32px);
 }
+/* The badger stands where these would go. */
+[data-game='tennis'][data-scene='game'] #toast:not(.hint) { top: 11%; }
 /* Garden games put their hints below the action. */
 [data-scene='game'] #toast.hint { top: auto; bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); }
 @keyframes pop { from { scale: .6; opacity: 0; } }
@@ -152,24 +156,32 @@ dialog p { margin-top: 6px; line-height: 1.45; }
 
 #loading-wait { margin-top: 18px; isolation: isolate; }
 
-#items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-height: min(265px, 34dvh); overflow: hidden auto; touch-action: pan-y; overscroll-behavior: contain; }
+
+/* Treats earned, at the end of a game. */
+.reward { margin-top: 10px; display: grid; gap: 6px; justify-items: center; font-size: .95rem; }
+.reward strong { font-family: var(--display); font-weight: 400; font-size: 1.45rem; line-height: 1; color: var(--sausage); font-variant-numeric: tabular-nums; }
+.reward.done strong { animation: pop .18s ease-out; }
+.bar-track { width: min(240px, 100%); height: 10px; border-radius: 99px; background: var(--cream-deep); overflow: hidden; }
+.bar-track i { display: block; height: 100%; border-radius: 99px; background: var(--collar); }
 .item { background: var(--cream-deep); border-radius: 14px; padding: 9px 6px; display: grid; gap: 2px; align-content: space-between; text-align: center; line-height: 1.15; font-size: .95rem; }
 .item span { font-size: .85rem; font-weight: 500; }
 .item:hover:not(:disabled) { background: #e0cb9e; }
 .item[aria-pressed='true'], .item[aria-pressed='true']:hover { background: #14724d; color: #fff; }
 .item:disabled { background: #f3e7cc; color: #806a5b; cursor: not-allowed; }
+@media (max-width: 360px) { #items { gap: 6px; } .item { font-size: .82rem; padding: 8px 3px; } .item span { font-size: .78rem; } }
 
 .g-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 .g-list button { background: var(--cream-deep); border-radius: 16px; padding: 11px 14px; text-align: left; line-height: 1.2; }
 #g-bowl .g-list { grid-template-columns: repeat(3, 1fr); }
 #g-bowl .g-list button { text-align: center; }
 #g-bowl .wide { grid-column: 1 / -1; }
-#g-bowl .hint { margin-top: 12px; }
+:is(#g-bowl, #g-tennis) .hint { margin-top: 12px; }
 .g-list button:hover { background: #e0cb9e; }
 .g-list strong { display: block; font-family: var(--display); font-weight: 400; font-size: 1.08rem; }
 .g-list span { display: block; font-size: .85rem; font-weight: 500; margin-top: 3px; }
 
-/* Long Dog Run and Sausage Bowling are bigger, so that twelve games fill every row. */
+/* The most played game is bigger, so that thirteen games fill every row. */
 #g-games { width: min(1060px, calc(100vw - 28px)); padding: 0 20px 16px; }
 .g-top { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; background: var(--cream); padding: 16px 4px 12px; }
 #g-close { background: var(--cream-deep); padding: 9px 18px; border-radius: 999px; }
@@ -185,10 +197,10 @@ dialog p { margin-top: 6px; line-height: 1.45; }
 .about { padding: 9px 14px 11px; text-wrap: balance; }
 .about strong { display: block; font-family: var(--display); font-weight: 400; font-size: 1.08rem; }
 .about span { display: block; font-size: .85rem; font-weight: 500; margin-top: 2px; }
-.card:nth-child(-n+2) { grid-column: span 2; min-height: 170px; }
-.card:nth-child(-n+2) .shot { position: absolute; inset: 0; aspect-ratio: auto; }
-.card:nth-child(-n+2) .about { position: relative; margin: 10px auto auto 10px; background: var(--cream); border-radius: 12px; }
-.card:nth-child(-n+2) strong { font-size: 1.4rem; }
+.card:first-child { grid-column: span 2; min-height: 170px; }
+.card:first-child .shot { position: absolute; inset: 0; aspect-ratio: auto; }
+.card:first-child .about { position: relative; margin: 10px auto auto 10px; background: var(--cream); border-radius: 12px; }
+.card:first-child strong { font-size: 1.4rem; }
 @media (min-width: 640px) {
   #g-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .card:first-child { grid-row: span 2; }
@@ -270,6 +282,9 @@ button.link { background: none; padding: 6px; color: #146f7d; text-decoration: u
 @media (max-height: 480px) {
   .actions { margin-top: 12px; }
   .actions button.primary { flex-basis: 0; }
+  .reward { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
+  .reward strong { font-size: 1.2rem; }
+  .bar-track { width: 130px; }
   #g-sheet { top: max(12px, env(safe-area-inset-top)); left: calc(var(--pad) + 290px); right: calc(var(--pad) + 92px); }
   [data-scene='game'] #toast.hint { left: var(--pad); translate: none; width: min(210px, 26vw); font-size: 1rem; }
   #prompt { left: auto; right: var(--pad); transform: none; width: min(400px, 60vw); padding: 9px 10px 9px 18px; }

@@ -11,7 +11,7 @@ import { monkeyRun } from './monkey.ts'
 let local: Awaited<ReturnType<typeof localApi>>
 before(async () => { local = await localApi() })
 after(() => local.close())
-beforeEach(async () => { await local.query('truncate players, runs, bests, rate_limits', []) })
+beforeEach(async () => { await local.query('truncate players, runs, bests, treats, rate_limits', []) })
 
 const START = { game: longDogRun.id, version: longDogRun.version, setup: 0 }
 const BOARDS = `boards?game=${longDogRun.id}`
@@ -206,8 +206,58 @@ test('a stash holds a seed for every game asked for, and each can be ranked', as
   }
 })
 
+test('a run left early is saved with the score he had', async () => {
+  const { body: t } = await call('POST', 'runs', START), full = botRun(t.seed, 600, false, true)
+  await sql(`update runs set issued_at = issued_at - interval '30 minutes'`)
+  const inputs: number[][] = []
+  let at = 0
+  for (const i of full.inputs) if ((at += i[0]) <= 1200) inputs.push(i)
+  const go = (left: unknown) => call('POST', 'scores', { run: t.run, inputs, left, player: ID(1), name: 'Winston' })
+  for (const bad of [-1, 1.5, '5', null]) assert.equal((await go(bad)).status, 400)
+  const first = await go(1200)
+  assert.equal(first.status, 200)
+  assert.ok(first.body.score > 0 && first.body.score < Math.floor(full.sim.score))
+  assert.deepEqual(await go(1200), first)
+  assert.equal((await go(1201)).body.error, 'used')
+})
+
+test('a stash says which seeds are no longer good', async () => {
+  const wanted = Array(3).fill({ game: longDogRun.id, version: longDogRun.version, setup: 0 })
+  const [good, used, expired] = (await call('POST', 'stash', { wanted })).body.tickets.map((t: any) => t.run)
+  await sql('update runs set used_at = now() where id = $1', [used])
+  await sql('update runs set expires_at = now() where id = $1', [expired])
+  const unknown = crypto.randomUUID()
+  const { body } = await call('POST', 'stash', { wanted: [], held: [good, used, expired, unknown] })
+  assert.deepEqual([body.tickets, body.gone.sort()], [[], [used, expired, unknown].sort()])
+  for (const held of ['x', ['x'], [7], Array(61).fill(good)]) assert.equal((await call('POST', 'stash', { wanted: [], held })).status, 400)
+})
+
 test('a stash refuses too many, unknown games, and old rules', async () => {
   const one = { game: longDogRun.id, version: longDogRun.version, setup: 0 }
   for (const wanted of [[], 'x', Array(61).fill(one), [{ ...one, game: 'nope' }], [{ ...one, setup: 7 }], [null]]) assert.equal((await call('POST', 'stash', { wanted })).status, 400)
-  assert.deepEqual((await call('POST', 'stash', { wanted: [{ ...one, version: 0 }] })).body, { tickets: [], updated: [longDogRun.id] })
+  assert.deepEqual((await call('POST', 'stash', { wanted: [{ ...one, version: 0 }] })).body, { tickets: [], updated: [longDogRun.id], gone: [] })
+})
+
+test('plays are counted for everyone, without a name', async () => {
+  await sql('truncate plays')
+  const other = 'sausage-bowling', count = (plays: unknown) => call('POST', 'plays', { plays })
+  assert.deepEqual((await count({})).body, { plays: {} })
+  await Promise.all([1, 2, 3].map(() => count({ [longDogRun.id]: 2, [other]: 1 })))
+  assert.deepEqual((await count({})).body, { plays: { [longDogRun.id]: 6, [other]: 3 } })
+  for (const bad of [{ nope: 1 }, { [other]: 0 }, { [other]: 51 }, { [other]: 1.5 }, { [other]: '1' }, [], null, 'x']) assert.equal((await count(bad)).status, 400)
+  assert.equal((await count({})).body.plays[other], 3)
+  assert.equal((await sql('select count(*)::int as n from players'))[0].n, 0)
+})
+
+test('treats and outfits are shared between a player’s devices, and never counted twice', async () => {
+  const A = 'a'.repeat(32), B = 'b'.repeat(32)
+  const share = (device: unknown, earned: unknown, owned: unknown = ['jumper'], player = 1) => call('POST', 'treats', { player: ID(player), device, earned, owned })
+  assert.deepEqual((await share(A, 100, ['jumper', 'party'])).body, { elsewhere: 0, owned: ['jumper', 'party'] })
+  for (let i = 0; i < 2; i++) assert.deepEqual((await share(B, 40)).body, { elsewhere: 100, owned: ['jumper', 'party'] })
+  assert.deepEqual((await share(A, 100, ['jumper', 'bee', 'nonsense'])).body, { elsewhere: 40, owned: ['bee', 'jumper', 'party'] })
+  // An older copy of the page can't take any away.
+  await share(A, 5, [])
+  assert.deepEqual((await share(B, 40)).body, { elsewhere: 100, owned: ['bee', 'jumper', 'party'] })
+  assert.deepEqual((await share(B, 0, ['jumper'], 2)).body, { elsewhere: 0, owned: ['jumper'] })
+  for (const [device, earned, owned] of [['x', 1, []], [A, -1, []], [A, 1.5, []], [A, '1', []], [A, 1e9, []], [A, 1, 'bee'], [undefined, 1, []]]) assert.equal((await share(device, earned, owned)).status, 400)
 })

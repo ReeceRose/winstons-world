@@ -8,9 +8,12 @@ const star = (() => {
   return new THREE.ExtrudeGeometry(s.closePath(), { depth: 0.08, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 })
 })()
 
+/** Winston's favourite ball: half yellow, half green, in colours picked from a photo. The green is #2a673d there, but the game's light darkens it, so it starts out brighter. Centred, and tilted so both halves show as it rolls. */
+export const favourite = (r: number) => bake(['#f3c622', '#4a9a62'].map((c, i): Part => ({ g: new THREE.SphereGeometry(r, 32, 12, 0, Math.PI * 2, (i * Math.PI) / 2, Math.PI / 2), c, r: [0.35, 0, 1] })))
+
 /** What Winston can dig up. Each is about half a metre across and stands on the ground. */
 export const FOUND: Record<string, THREE.BufferGeometry> = {
-  tennis: bake([{ g: ball(0.24, 20), c: '#d6ec4a', p: [0, 0.24, 0] }, { g: ring(0.215, 0.022), c: '#ffffff', p: [0, 0.24, 0.1], r: [0, 0.35, 0] }, { g: ring(0.215, 0.022), c: '#ffffff', p: [0, 0.24, -0.1], r: [0, -0.35, 0] }]),
+  tennis: favourite(0.24).translate(0, 0.24, 0),
   shell: bake([...[-2, -1, 0, 1, 2].map((i): Part => ({ g: cone(0.1, 0.46, 8), c: i % 2 ? '#f5b7c0' : '#ee8fa0', r: [0, 0, Math.PI - i * 0.36], p: [Math.sin(i * 0.36) * 0.2, 0.08 + Math.cos(i * 0.36) * 0.2, 0], s: [1, 1, 0.6] })), { g: ball(0.09), c: '#ee8fa0', p: [0, 0.06, 0] }]),
   spiral: bake([0, 1, 2, 3, 4].map((i): Part => ({ g: ball(0.19 - i * 0.032, 14), c: i % 2 ? '#fff0da' : '#e0a071', p: [-0.16 + i * 0.12, 0.17 + i * 0.05, 0], s: [0.75, 1, 1] }))),
   star: bake([{ g: star, c: '#f08a4b', p: [0, 0.33, -0.04] }, ...[0, 1, 2, 3, 4].map((i): Part => ({ g: ball(0.025, 6), c: '#ffd9a8', p: [Math.cos(i * 1.257 + 1.571) * 0.17, 0.33 + Math.sin(i * 1.257 + 1.571) * 0.17, 0.09] }))]),

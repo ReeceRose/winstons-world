@@ -16,6 +16,19 @@ function jumperStitch(x: number, row: number) {
 }
 const beeStitch = (_: number, row: number) => (row < 14 ? '#f7c22e' : '#33241f')
 
+const melonStitch = (x: number, row: number) => {
+  const edge = Math.min(row, 27 - row)
+  if (edge < 3) return (x >> 1) % 3 ? '#2f8f4a' : '#1f6b38'
+  if (edge < 5) return '#eaf3cf'
+  return (row === 9 && x % 6 === 1) || (row === 14 && x % 6 === 4) || (row === 19 && x % 6 === 1) ? '#33241f' : '#e8505b'
+}
+const RAINBOW = ['#e0453a', '#f08a35', '#f7c92e', '#4fae52', '#2f9fb5', '#4a62c4', '#9150b8']
+const rainbowStitch = (_: number, row: number) => RAINBOW[row >> 2]
+const goldStitch = (x: number, row: number) => {
+  const d = Math.abs((x % 8) - 4) + Math.abs((row % 7) - 3)
+  return d === 0 ? '#fffbe0' : d === 3 ? '#ffe680' : '#eeb21f'
+}
+
 /** Draws every stitch as a little V, so it looks knitted up close. */
 function knit(stitch: (x: number, row: number) => string) {
   const cols = 24, rows = 28, px = 22, c = document.createElement('canvas'), g = c.getContext('2d')!
@@ -40,5 +53,8 @@ function knit(stitch: (x: number, row: number) => string) {
 const made: Record<string, Fabric> = {}
 export function fabric(outfit?: string): Fabric | undefined {
   if (outfit === 'jumper') return (made.jumper ??= { map: knit(jumperStitch), size: 0.48, around: 4, cuff: '#0d5a3b' })
+  if (outfit === 'melon') return (made.melon ??= { map: knit(melonStitch), size: 0.6, around: 4, cuff: '#1f6b38' })
+  if (outfit === 'rainbow') return (made.rainbow ??= { map: knit(rainbowStitch), size: 0.7, around: 4, cuff: '#9150b8' })
+  if (outfit === 'gold') return (made.gold ??= { map: knit(goldStitch), size: 0.48, around: 4, cuff: '#fff0a8' })
   if (outfit === 'bee') return (made.bee ??= { map: knit(beeStitch), size: 0.48, around: 4, cuff: '#33241f' })
 }

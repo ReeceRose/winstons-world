@@ -1,9 +1,12 @@
 import { music, pluck, sfx } from '../audio'
-import { persist, save } from '../save'
-import type { Ticket } from '../leaderboard/client'
-import { prepare, take } from '../leaderboard/client'
+import { reward } from '../reward'
+import { earn, persist, save } from '../save'
+import { PAY } from './pay'
+import type { Entry, Ticket } from '../leaderboard/client'
+import { prepare, syncTreats, take } from '../leaderboard/client'
+import { played } from '../leaderboard/plays'
 import { Recording, STEP } from '../leaderboard/replay'
-import { showRank } from '../leaderboard/screens'
+import { leaveRun, showRank } from '../leaderboard/screens'
 import { CUP } from './ball'
 import type { GameId } from './list'
 import { GardenRun, inputs, RANKED, startLevel, type Input } from './ranked'
@@ -14,6 +17,8 @@ import type { Stage } from './three/stage'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 /** A drag is noted at most this often, in steps. More makes recordings long without feeling any smoother. */
 const DRAG_EVERY = 6
+/** Tennis is all about when the finger moves, so it is noted sooner. */
+const QUICK = 2
 const KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] }
 
 export interface ArcadeOptions { canvas: HTMLCanvasElement; calm: boolean; say: (text: string, hint?: boolean) => void; home: () => void; garden: () => void }
@@ -70,7 +75,7 @@ export class Arcade {
 
   private get playing() { return !!this.rules && !this.paused && !this.rules.finished }
 
-  /** Only these runs go on the leaderboard: for Big Ball, the cup, and for Sausage Bowling, a game alone. */
+  /** Only these runs go on the leaderboard: for Big Ball, the cup, and for games with turns, a game alone. */
   static ranked(id: GameId, level = startLevel(id)) { return level === startLevel(id) }
 
   static ticket(id: GameId, level?: number, wait = 0) {
@@ -96,6 +101,7 @@ export class Arcade {
     this.ticket = ticket
     this.level = level
     document.body.dataset.game = id
+    played(RANKED[id].id)
     if (Arcade.ranked(id, level)) prepare(RANKED[id].id, 0)
     this.stage = createStage(id, { canvas: this.o.canvas, worn: save.worn, calm: this.o.calm, rules })
     this.stage.resize()
@@ -107,6 +113,7 @@ export class Arcade {
   }
 
   stop() {
+    this.leave()
     music.stop()
     $<HTMLDialogElement>('g-paused').close(); $<HTMLDialogElement>('g-over').close()
     this.stage?.dispose()
@@ -123,7 +130,7 @@ export class Arcade {
     const { rules, stage } = this
     if (!rules || !stage) return
     if (!this.paused) for (this.spare += dt; this.spare >= STEP; this.spare -= STEP) {
-      if (++this.sinceDrag >= DRAG_EVERY && this.moved) {
+      if (++this.sinceDrag >= (this.id === 'tennis' ? QUICK : DRAG_EVERY) && this.moved) {
         const at = String(this.moved.slice(1))
         if (at !== this.lastTouch) { this.play(this.moved); this.lastTouch = at; this.sinceDrag = 0 }
         this.moved = undefined
@@ -196,28 +203,54 @@ export class Arcade {
     }
   }
 
-  private finish() {
-    const r = this.rules!, end = r.ending(), score = Math.floor(r.score), before = save.bests[this.id] ?? 0
-    music.stop()
-    save.treats += r.treats
+  /** The game so far, for the leaderboard. Nothing if it isn't a ranked one, or started without a seed. */
+  entry(): Entry | undefined {
+    const { ticket, recording, rules } = this, score = Math.floor(rules?.score ?? 0)
+    if (!ticket || !recording || !Arcade.ranked(this.id, this.level) || !(score || rules!.over)) return
+    return { ...ticket, inputs: recording.inputs, score, left: recording.left }
+  }
+
+  /** Counts a game that is stopped before its game over screen. */
+  private leave() {
+    const { rules } = this
+    if (!rules || rules.finished) return
+    const entry = this.entry()
+    // A practice level or a game taking turns means nothing until it is over.
+    if (rules.over || Arcade.ranked(this.id, this.level)) this.bank()
+    leaveRun(entry)
+  }
+
+  /** Adds this game to the player's bests and treats. */
+  private bank() {
+    const r = this.rules!, score = Math.floor(r.score), before = save.bests[this.id] ?? 0
+    // Treats are for games played to the end.
+    if (r.over) earn(r.treats * PAY[this.id])
     // Taking turns, the best score may be someone else's.
-    const shared = this.id === 'bowl' && !Arcade.ranked(this.id, this.level)
+    const shared = this.id !== 'ball' && !Arcade.ranked(this.id, this.level)
     const cup = this.id === 'ball' && this.level === CUP, ranked = Arcade.ranked(this.id, this.level)
     if (this.id === 'ball' && !cup) {
       save.stars[this.level] = Math.max(save.stars[this.level] ?? 0, score)
       save.bests.ball = save.stars.reduce((n, s) => n + (s ?? 0), 0)
     } else if (!shared) save.bests[cup ? 'cup' : this.id] = Math.max(cup ? save.bests.cup ?? 0 : before, score)
     persist()
+    void syncTreats()
+    return { score, before, shared, cup, ranked }
+  }
+
+  private finish() {
+    const r = this.rules!, end = r.ending(), entry = this.entry(), { score, before, shared, cup, ranked } = this.bank()
+    music.stop()
     const best = save.bests[cup ? 'cup' : this.id], fresh = this.id !== 'ball' && !shared && score > before && before > 0
     $('g-title').textContent = fresh ? 'New best!' : end.title
     $('g-big').textContent = end.big
     $('g-detail').textContent = end.detail
-    $('g-best').textContent = [this.id === 'ball' && !cup ? `${best} stars so far.` : best && !shared ? `Best: ${best.toLocaleString()}.` : '', r.treats ? `${r.treats} treat${r.treats === 1 ? '' : 's'} earned.` : ''].join(' ')
+    $('g-best').textContent = [this.id === 'ball' && !cup ? `${best} stars so far.` : best && !shared ? `Best: ${best.toLocaleString()}.` : ''].join('')
+    reward($('g-treats'), r.treats * PAY[this.id], this.o.calm)
     $('g-rank').hidden = !ranked
     if (ranked) {
-      const game = RANKED[this.id].id, { ticket, recording } = this
+      const game = RANKED[this.id].id
       prepare(game, 0)
-      showRank($('g-rank'), game, ticket && recording && { ...ticket, inputs: recording.inputs, score })
+      showRank($('g-rank'), game, entry)
     }
     const next = $('g-next'), again = $('g-again')
     next.hidden = !end.next

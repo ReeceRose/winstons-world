@@ -38,6 +38,22 @@ create table if not exists bests (
 );
 create index if not exists bests_board on bests (game, period, score desc, achieved_at, player_id);
 
+-- How often each game has been started, by anyone. Nothing about who.
+create table if not exists plays (
+  game text primary key,
+  count bigint not null
+);
+
+-- What each of a player's devices has earned, ever, and the outfits it knows of. Treats left are earned less spent.
+create table if not exists treats (
+  -- The same hash as in players, but a player needn't be on a board.
+  id_hash bytea not null,
+  device text not null,
+  earned int not null,
+  owned jsonb not null,
+  primary key (id_hash, device)
+);
+
 -- Keys hold a hash of the IP address that changes every day, never the address.
 create table if not exists rate_limits (
   key text not null,

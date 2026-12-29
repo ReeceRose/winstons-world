@@ -123,6 +123,9 @@ export class Dog {
     }
   }
 
+  /** Puts something in his mouth, or takes it out. It goes where his head goes. */
+  hold(o: THREE.Object3D) { this.head.add(o) }
+
   private mesh(g: THREE.BufferGeometry) {
     const m = solid(g, this.coat)
     m.frustumCulled = false
@@ -210,6 +213,26 @@ export class Dog {
         { g: cone(0.085, 0.26, 16), c: '#d02f33', r: [0.5, 0, -1.5], p: [0.13, 0.49, 0.12] }, { g: ball(0.07, 14), c: '#ffffff', p: [0.27, 0.48, 0.16] })
     }
     if (hat === 'party') extra.push({ g: cone(0.15, 0.4, 20), c: '#e8536f', p: [0.13, 0.36, 0.05], r: [0, 0, -0.4] }, { g: ball(0.06), c: '#ffe08a', p: [0.215, 0.555, 0.05] })
+    if (hat === 'flowers') {
+      extra.push({ g: new THREE.TorusGeometry(0.175, 0.025, 8, 30), c: '#4f8f4a', r: [Math.PI / 2 - 0.1, 0, 0], p: [0, 0.215, 0.05] })
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2, x = Math.sin(a) * 0.18, z = 0.05 + Math.cos(a) * 0.18, y = 0.235 + Math.cos(a) * -0.018
+        extra.push({ g: ball(0.028, 10), c: '#ffd23c', p: [x * 1.12, y + 0.025, 0.05 + (z - 0.05) * 1.12] })
+        for (let k = 0; k < 5; k++) { const b = k * 1.257; extra.push({ g: ball(0.032, 8), c: ['#f58fb0', '#fff4f0', '#b58be0', '#ff8f5a'][i % 4], p: [x + Math.cos(b) * 0.042 * Math.cos(a), y + Math.sin(b) * 0.042, z - Math.cos(b) * 0.042 * Math.sin(a)] }) }
+      }
+    }
+    if (hat === 'wizard') {
+      extra.push({ g: tube(0.3, 0.31, 0.03, 30), c: '#4b3a9c', p: [0, 0.23, 0.05] }, { g: cone(0.19, 0.42, 24), c: '#5a47b8', p: [0, 0.44, 0.06], r: [0.08, 0, 0] }, { g: cone(0.085, 0.24, 16), c: '#5a47b8', p: [0.05, 0.66, 0.12], r: [0.5, 0, -0.6] },
+        { g: tube(0.187, 0.193, 0.05, 24), c: '#f3c035', p: [0, 0.27, 0.05] })
+      for (const [a, y] of [[0.5, 0.36], [2.2, 0.42], [3.5, 0.35], [4.3, 0.46], [5.4, 0.38]]) { const r = 0.19 * (1 - (y - 0.23) / 0.42) + 0.005; extra.push({ g: ball(0.022, 10), c: '#ffe07a', p: [Math.sin(a) * r, y, 0.057 + Math.cos(a) * r] }) }
+    }
+    if (hat === 'unicorn') {
+      // Leans forwards, with a twist of pink.
+      const lean = -0.45, up = (d: number): V3 => [0, 0.2 + d * Math.cos(lean), -0.06 + d * Math.sin(lean)]
+      extra.push({ g: cone(0.062, 0.42, 20), c: '#fff0c4', p: up(0.21), r: [lean, 0, 0] })
+      for (let i = 0; i < 6; i++) { const d = 0.04 + i * 0.058; extra.push({ g: new THREE.TorusGeometry(0.058 * (1 - d / 0.42), 0.007, 8, 20), c: '#f28fb8', p: up(d), r: [Math.PI / 2 + lean + 0.22, 0, 0] }) }
+    }
+    if (hat === 'halo') extra.push({ g: new THREE.TorusGeometry(0.19, 0.028, 12, 36), c: '#ffe27a', r: [Math.PI / 2 - 0.15, 0, 0], p: [0, 0.41, 0.05] })
     if (hat === 'crown') {
       extra.push({ g: tube(0.2, 0.18, 0.1, 20), c: '#f3c035', p: [0, 0.25, 0.05] })
       for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; extra.push({ g: cone(0.055, 0.15, 8), c: i % 2 ? '#ffd95e' : '#f3c035', p: [Math.sin(a) * 0.17, 0.36, 0.05 + Math.cos(a) * 0.17] }) }

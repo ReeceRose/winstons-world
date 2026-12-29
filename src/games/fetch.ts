@@ -143,7 +143,7 @@ export class FetchRules extends Rules {
     this.longest = Math.max(this.longest, metres)
     this.say(times === 3 ? `Full catch! ${metres} m ×3` : times === 2 ? `One bounce! ${metres} m ×2` : `Got it! ${metres} m`)
     this.sound(times > 1 ? 'zoom' : 'munch')
-    this.burst(this.x, 1, -this.z - 0.8, '#d6ec4a', 6 * times)
+    this.burst(this.x, 1, -this.z - 0.8, '#f3c622', 6 * times)
   }
 
   hud(): Hud { return [[String(this.score), 'score'], [`${Math.min(this.throwNo, THROWS)} of ${THROWS}`, 'throw'], [this.phase === 'chase' ? `×${this.bounces === 0 ? 3 : this.bounces === 1 ? 2 : 1}` : String(this.caught), this.phase === 'chase' ? 'if caught' : 'catches']] }

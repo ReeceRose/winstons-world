@@ -23,7 +23,7 @@ export function think(r: Sim) {
     if (dir && wall(r.lane + dir) > v * 0.35) r.move(dir)
   }
   for (const b of r.blocks) {
-    if (b.hit || b.lane !== r.lane) continue
+    if (b.hit || Math.abs(b.lane - r.lane) > (b.roll ? 0.9 : 0)) continue
     const t = (b.z - r.d - 0.5) / v
     if (b.kind === 'jump' && t > 0 && t < 0.2) r.jump()
     if (b.kind === 'duck' && t > -0.05 && t < 0.18) r.dive()

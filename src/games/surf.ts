@@ -1,3 +1,4 @@
+import { PAY } from './pay.ts'
 import { exp } from '../leaderboard/exact.ts'
 import { clamp, plural, Rules, type Ending, type Hud, type RuleOptions } from './rules.ts'
 
@@ -114,6 +115,6 @@ export class SurfRules extends Rules {
     this.next += 13 - hard * 2 + this.random() * 4
   }
 
-  hud(): Hud { return [[String(Math.floor(this.score)), 'score'], [`${Math.round((1 - clamp(this.wobble, 0, 1)) * 100)}%`, 'balance'], [String(this.treats), 'treats']] }
+  hud(): Hud { return [[String(Math.floor(this.score)), 'score'], [`${Math.round((1 - clamp(this.wobble, 0, 1)) * 100)}%`, 'balance'], [String(this.treats * PAY.surf), 'treats']] }
   ending(): Ending { return { title: 'Soggy doggy', big: String(Math.floor(this.score)), detail: `Surfed ${Math.floor(this.z)} m with ${plural(this.sausages, 'sausage')} aboard.` } }
 }

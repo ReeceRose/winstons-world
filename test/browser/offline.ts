@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chromium } from 'playwright'
+import { chromium, type Request } from 'playwright'
 import { build, preview } from 'vite'
 
 const outDir = mkdtempSync(join(tmpdir(), 'winston-'))
@@ -17,7 +17,9 @@ const browser = await chromium.launch({ channel: 'chromium' })
 const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true })
 const page = await context.newPage(), problems: string[] = []
 page.on('pageerror', (e) => problems.push(e.message))
-page.on('requestfailed', (r) => { if (!r.url().includes('/api/')) problems.push(`${r.url()} ${r.failure()?.errorText}`) })
+// Closing the picker while a preview is loading cancels it.
+const cancelled = (r: Request) => r.url().startsWith('blob:') && r.failure()?.errorText === 'net::ERR_ABORTED'
+page.on('requestfailed', (r) => { if (!r.url().includes('/api/') && !cancelled(r)) problems.push(`${r.url()} ${r.failure()?.errorText}`) })
 const shot = async (name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) }
 
 const stash = page.waitForResponse((r) => r.url().endsWith('/api/stash') && r.ok())
@@ -27,7 +29,7 @@ await page.evaluate(() => navigator.serviceWorker.ready)
 await page.waitForFunction(() => navigator.serviceWorker.controller)
 // The previews are saved last, one at a time.
 const clips = () => page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (n) => (await caches.open(n)).keys()))).flat().filter((r) => r.url.endsWith('.mp4')).length)
-for (let n = 0; (await clips()) < 12; n++) { assert.ok(n < 100, 'The previews were never saved'); await page.waitForTimeout(100) }
+for (let n = 0; (await clips()) < 13; n++) { assert.ok(n < 100, 'The previews were never saved'); await page.waitForTimeout(100) }
 await context.setOffline(true)
 await page.reload()
 await page.waitForSelector('body.ready', { timeout: 15_000 }).catch((e) => { console.log(problems); throw e })
@@ -36,7 +38,7 @@ console.log('✔ opens with no connection')
 const open = async (name: string) => { await page.click('#start-play'); await page.click(`#g-cards button:has(strong:text-is("${name}"))`) }
 await page.click('#start-play'); await page.waitForSelector('#g-offline:not([hidden])'); await shot('offline-games')
 const names = await page.locator('#g-cards strong').allTextContents()
-assert.equal(names.length, 12)
+assert.equal(names.length, 13)
 await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('#g-cards img')].every((i) => i.naturalWidth) && document.querySelector('#g-cards video.on'))
 console.log('✔ previews show and move with no connection')
 await page.click('#g-close')
@@ -44,6 +46,7 @@ for (const name of names.filter((n) => n !== 'Long Dog Run')) {
   await open(name)
   if (name === 'Big Ball') await page.click('#g-cup')
   if (name === 'Sausage Bowling') await page.click('#g-bowl [data-players="0"]')
+  if (name === 'Garden Tennis') await page.click('#g-tennis [data-players="0"]')
   await page.waitForFunction(() => document.body.dataset.scene === 'game' && document.querySelector('#g-hud b')!.textContent)
   await page.waitForTimeout(250)
   await page.keyboard.press('Escape')

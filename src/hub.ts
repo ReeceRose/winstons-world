@@ -8,6 +8,7 @@ export interface Place { id: PlaceId; x: number; name: string; blurb: string; ac
 /** The lawn turns to sand here. */
 export const SAND = 43
 export const PLACES: Place[] = [
+  { id: 'tennis', x: -15.8, name: 'Garden Tennis', blurb: 'Swipe in time. Outlast the badger.', action: 'Play' },
   { id: 'bowl', x: -11.1, name: 'Sausage Bowling', blurb: 'He is the ball. Up to four can play.', action: 'Play' },
   { id: 'park', x: -6.4, name: 'Long Dog Park', blurb: 'Ten long dogs. Outgrow them all.', action: 'Play' },
   { id: 'shelf', x: -1.6, name: 'Treasure shelf', blurb: 'Everything he has dug up at the beach.' },
@@ -23,7 +24,9 @@ export const PLACES: Place[] = [
   { id: 'beach', x: 46.4, name: 'Beach Day', blurb: 'Dig up treasure before the tide comes in.', action: 'Play' },
   { id: 'surf', x: 51.2, name: 'Surf Sausage', blurb: 'Longer dogs balance better.', action: 'Play' },
 ]
-const START = -12.3, END = 53, WALK = 4
+/** A press this close is on Winston himself, so he stays where he is. */
+const ON_HIM = 0.6
+const START = -17, END = 53, WALK = 4
 
 /** Everything the garden needs from a renderer. */
 export interface GardenView {
@@ -42,27 +45,25 @@ export interface GardenView {
 
 /** Walking about the garden: where Winston is, and what he is next to. */
 export class Hub {
-  x = 6.6
+  /** Starts between two places, so the garden opens with nothing to press by accident. */
+  x = 5.65
   v = 0
   dir: 1 | -1 = 1
   phase = 0
   t = 0
   near?: Place
-  private target?: { x: number; place?: Place }
+  private target?: number
 
-  constructor(private onNear: (p?: Place) => void, private onEnter: (p: Place) => void) {}
+  constructor(private onNear: (p?: Place) => void) {}
 
   update(dt: number, axis: number) {
     this.t += dt
     if (axis) this.target = undefined
     let want = axis
-    if (this.target) {
-      const gap = this.target.x - this.x
-      if (Math.abs(gap) < 0.12) {
-        const { place } = this.target
-        this.target = undefined
-        if (place?.action) this.onEnter(place)
-      } else want = Math.sign(gap)
+    if (this.target !== undefined) {
+      const gap = this.target - this.x
+      if (Math.abs(gap) < 0.12) this.target = undefined
+      else want = Math.sign(gap)
     }
     this.v += (want * WALK - this.v) * Math.min(1, dt * 9)
     this.x = Math.max(START, Math.min(END, this.x + this.v * dt))
@@ -72,9 +73,15 @@ export class Hub {
     if (near !== this.near) { this.near = near; this.onNear(near) }
   }
 
-  /** Walk to a point, going in if there is something there. */
+  /** Walk to a point, or to the middle of whatever is there. Going in is always a separate press. */
   walkTo(x: number) {
-    const place = PLACES.find((p) => Math.abs(p.x - x) < 1.3)
-    this.target = { x: Math.max(START, Math.min(END, place?.x ?? x)), place }
+    this.target = Math.abs(x - this.x) < ON_HIM ? undefined : Math.max(START, Math.min(END, PLACES.find((p) => Math.abs(p.x - x) < 1.3)?.x ?? x))
   }
+
+  /** Keep walking towards a held finger. He stands still if it is on him. */
+  follow(x: number) {
+    this.target = Math.abs(x - this.x) < ON_HIM ? undefined : Math.max(START, Math.min(END, x))
+  }
+
+  stop() { this.target = undefined }
 }

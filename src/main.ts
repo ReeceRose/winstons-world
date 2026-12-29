@@ -7,14 +7,16 @@ import type { GameId } from './games/list'
 import type { Arcade } from './games/play'
 import { Hub, PLACES, type Place } from './hub'
 import { CUP } from './games/ball'
-import { catchUp, prepare, take } from './leaderboard/client'
-import { openBoards, showRank } from './leaderboard/screens'
+import { catchUp, note, prepare, syncTreats, take } from './leaderboard/client'
+import { played, syncPlays } from './leaderboard/plays'
+import { leaveRun, openBoards, showRank } from './leaderboard/screens'
 import type { LongDogRun, Result } from './long-dog-run'
 import { longDogRun } from './long-dog-run/ranked'
 import { download, loader, LoadError, measurable, slow, trouble } from './loader'
 import { keepOffline, saved } from './offline'
 import { openPicker } from './picker'
-import { ITEMS, persist, save, type Item } from './save'
+import { reward } from './reward'
+import { count, ITEMS, persist, save, type Item } from './save'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -45,7 +47,7 @@ async function fetchRun() {
   await download()
   await Promise.race([font, new Promise((done) => setTimeout(done, 3000))])
   const [{ LongDogRun }] = await Promise.all([import('./long-dog-run'), import('./games/play')]).catch((e) => { throw new LoadError(String(e), true) })
-  run = new LongDogRun({ canvas: $<HTMLCanvasElement>('gl'), touch, calm, onOver: showResult, say })
+  run = new LongDogRun({ canvas: $<HTMLCanvasElement>('gl'), touch, calm, onOver: showResult, onLeave: leaveRun, say })
   document.body.classList.add('ready')
   return run
 }
@@ -85,7 +87,7 @@ const cancelTrip = () => { trip++; $<HTMLDialogElement>('loading').close() }
 let paused = false
 const held = new Set<string>()
 
-const hub = new Hub(showPrompt, enter)
+const hub = new Hub(showPrompt)
 const chatter = new Chatter(showBalloon)
 
 /** Winston's comic book balloon. */
@@ -132,7 +134,7 @@ function enter(p: Place) {
   if (p.id === 'run') void startRun()
   else if (p.id === 'wardrobe') { goHome(); openWardrobe() }
   else if (p.id === 'ball') openBall()
-  else if (p.id === 'bowl') $<HTMLDialogElement>('g-bowl').showModal()
+  else if (p.id === 'bowl' || p.id === 'tennis') $<HTMLDialogElement>(`g-${p.id}`).showModal()
   else if (p.id !== 'shelf') void startGame(p.id)
 }
 
@@ -170,8 +172,8 @@ function openGames() {
 }
 
 function refresh() {
-  $('treats').textContent = String(save.treats)
-  $('menu-treats').textContent = `${save.treats} treats`
+  $('treats').textContent = save.treats.toLocaleString()
+  $('menu-treats').textContent = `${save.treats.toLocaleString()} treats`
   $('mute').setAttribute('aria-pressed', String(save.muted))
   $('mute').textContent = save.muted ? 'Sound off' : 'Sound on'
 }
@@ -184,6 +186,7 @@ async function startRun(wait = 1000) {
   await go('Long Dog Run', () => void startRun(), () => take(longDogRun.id, setup(), wait), (game, ticket) => {
     game.resize()
     game.start(ticket)
+    played(longDogRun.id)
     // Ready for the next run, which won't have the lesson.
     prepare(longDogRun.id, 0)
     document.body.dataset.scene = 'run'
@@ -209,6 +212,7 @@ function closeAll() {
   closeWardrobe()
   paused = false
   held.clear()
+  letGo()
 }
 
 function goHome() {
@@ -231,6 +235,9 @@ async function goGarden() {
     chatter.reset()
     document.body.dataset.scene = 'hub'
     refresh()
+    if (!hub.near) {
+      showPrompt({ id: 'shelf', x: 0, name: 'The garden', blurb: touch ? 'Hold a side of the screen to walk that way.' : 'Walk with the arrow keys, or hold the mouse.' })
+    }
   })
 }
 
@@ -240,9 +247,10 @@ function showResult(r: Result) {
   show('toast', false)
   $('over-title').textContent = r.newBest ? 'New best!' : 'Who put that there?'
   $('over-score').textContent = r.score.toLocaleString()
-  $('over-detail').textContent = `${r.metres} m run. ${r.longest} cm at his longest. ${r.bones} treats collected.`
+  $('over-detail').textContent = `${r.metres} m run. ${r.longest} cm at his longest.`
   $('over-best').textContent = `Best score: ${save.best.toLocaleString()}`
   $('share').textContent = 'Share score'
+  reward($('over-treats'), r.bones, calm)
   prepare(longDogRun.id, setup())
   showRank($('over-rank'), longDogRun.id, r.entry)
   $<HTMLDialogElement>('over').showModal()
@@ -270,7 +278,7 @@ function closeWardrobe() {
 }
 
 function renderWardrobe() {
-  $('wardrobe-treats').textContent = `${save.treats} treats`
+  $('wardrobe-treats').textContent = `${save.treats.toLocaleString()} treats`
   const list = $('items')
   list.replaceChildren(...ITEMS.map((item) => {
     const owned = save.owned.includes(item.id), on = save.worn[item.slot] === item.id
@@ -281,7 +289,7 @@ function renderWardrobe() {
     const name = document.createElement('strong')
     name.textContent = item.name
     const state = document.createElement('span')
-    state.textContent = on ? 'Wearing' : owned ? 'Put on' : `${item.price} treats`
+    state.textContent = on ? 'Wearing' : owned ? 'Put on' : `${item.price.toLocaleString()} treats`
     b.append(name, state)
     b.onclick = () => choose(item)
     return b
@@ -290,8 +298,8 @@ function renderWardrobe() {
 
 function choose(item: Item) {
   if (!save.owned.includes(item.id)) {
-    save.treats -= item.price
     save.owned.push(item.id)
+    count()
     save.worn[item.slot] = item.id
     sfx.zoom()
   } else {
@@ -299,6 +307,7 @@ function choose(item: Item) {
     sfx.treat()
   }
   persist()
+  void syncTreats()
   refresh()
   run?.dress()
   const i = ITEMS.indexOf(item)
@@ -325,8 +334,11 @@ $('prompt-go').onclick = () => hub.near && enter(hub.near)
 $('start-play').onclick = openGames
 $('loading-cancel').onclick = cancelTrip
 $('loading').addEventListener('cancel', cancelTrip)
-for (const b of document.querySelectorAll<HTMLElement>('#g-bowl [data-players]')) b.onclick = () => void startGame('bowl', Number(b.dataset.players))
-$('g-bowl-close').onclick = () => $<HTMLDialogElement>('g-bowl').close()
+/** Games that can be played alone or by taking turns. */
+for (const id of ['bowl', 'tennis'] as const) {
+  for (const b of document.querySelectorAll<HTMLElement>(`#g-${id} [data-players]`)) b.onclick = () => void startGame(id, Number(b.dataset.players))
+  $(`g-${id}-close`).onclick = () => $<HTMLDialogElement>(`g-${id}`).close()
+}
 $('g-ball-close').onclick = () => $<HTMLDialogElement>('g-ball').close()
 $('g-close').onclick = () => $<HTMLDialogElement>('g-games').close()
 $('start-garden').onclick = () => void goGarden()
@@ -374,10 +386,28 @@ addEventListener('keyup', (e) => held.delete(e.code))
 
 // Swipes fire as soon as the finger has moved far enough, not when it lifts.
 const gl = $('gl')
+/** In the garden, a tap walks to a spot and holding keeps him walking. */
+let finger: { id: number; x: number; y: number; at: number } | undefined
+const holding = () => !!finger && performance.now() - finger.at > 250
+function letGo() {
+  finger = undefined
+  hub.stop()
+}
+gl.addEventListener('pointermove', (e) => { if (finger?.id === e.pointerId) { finger.x = e.clientX; finger.y = e.clientY } })
+for (const ev of ['pointerup', 'pointercancel'] as const) gl.addEventListener(ev, (e) => {
+  if (finger?.id !== e.pointerId) return
+  if (holding()) letGo()
+  else finger = undefined
+})
 let swipe: { id: number; x: number; y: number } | undefined
 gl.addEventListener('pointerdown', (e) => {
-  if (scene() === 'hub') { if (run) hub.walkTo(run.garden.pick(e.clientX, e.clientY)); return }
   gl.setPointerCapture(e.pointerId)
+  if (scene() === 'hub') {
+    if (!run) return
+    finger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() }
+    hub.walkTo(run.garden.pick(e.clientX, e.clientY))
+    return
+  }
   swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
 })
 gl.addEventListener('pointermove', (e) => {
@@ -394,6 +424,13 @@ for (const ev of ['pointerup', 'pointercancel'] as const) gl.addEventListener(ev
 addEventListener('contextmenu', (e) => { if (touch) e.preventDefault() })
 addEventListener('blur', () => { held.clear(); setPaused(true) })
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true) })
+/** A phone may close a hidden page without warning, so its run is noted first and sent on the next visit. */
+function noteRun() {
+  const entry = scene() === 'run' ? run?.entry() : scene() === 'game' ? arcade?.entry() : undefined
+  if (entry) note(entry)
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) noteRun() })
+addEventListener('pagehide', noteRun)
 
 let prev = performance.now()
 function frame(now: number) {
@@ -402,6 +439,7 @@ function frame(now: number) {
   if (scene() === 'game') arcade?.frame(dt)
   else if (scene() === 'hub' && run) {
     const down = (...k: string[]) => (k.some((c) => held.has(c)) ? 1 : 0)
+    if (finger && holding()) hub.follow(run.garden.pick(finger.x, finger.y))
     hub.update(dt, down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA'))
     run.garden.draw(hub, save.best, dt)
     chat(dt, hub.near)
@@ -413,6 +451,7 @@ function frame(now: number) {
       const { sim } = run
       $('hud-score').textContent = Math.floor(sim.score).toLocaleString()
       $('hud-len').textContent = `${sim.lengthCm()} cm`
+      $('hud-len').classList.toggle('risky', sim.risky)
       $('hud-mult').textContent = `×${+sim.multiplier.toFixed(1)} points`
       $('hud-bones').textContent = String(sim.bones)
     }
@@ -425,7 +464,18 @@ requestAnimationFrame(frame)
 void loadRun().catch(() => {})
 prepare(longDogRun.id, setup())
 void catchUp()
-addEventListener('online', () => { void catchUp(); if (!run) loadRun().catch(() => {}) })
+void syncPlays()
+void syncTreats()
+// From the end of a game, when there are enough treats for something.
+addEventListener('wardrobe', () => { goHome(); openWardrobe() })
+// Treats or outfits arrived from another device, or someone else is playing.
+addEventListener('treats', () => {
+  refresh()
+  if (!$('wardrobe').hidden) renderWardrobe()
+  if (scene() === 'start') run?.dress()
+})
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void syncTreats() })
+addEventListener('online', () => { void catchUp(); void syncPlays(); void syncTreats(); if (!run) loadRun().catch(() => {}) })
 
 // The menu shows before this script arrives, so it may have been tapped already.
 const page = window as { early?: string | null }

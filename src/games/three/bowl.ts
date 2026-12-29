@@ -10,7 +10,7 @@ import { AUTUMN, decal, Stage, type StageOptions } from './stage'
 const TOP = 0.16
 const LEN = 1.55
 /** What the other players wear. The first wears whatever is on in the wardrobe. */
-const KIT: Outfit[] = [{ body: 'bee' }, { body: 'hotdog' }, { body: 'raincoat' }, { body: 'jumper' }]
+export const KIT: Outfit[] = [{ body: 'bee' }, { body: 'hotdog' }, { body: 'raincoat' }, { body: 'jumper' }]
 
 /** White, with a teal collar like Winston's. */
 export const pin = bake([

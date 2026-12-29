@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, webkit, type Browser, type Page } from 'playwright'
 import { build, preview } from 'vite'
+import { quiet } from './quiet.ts'
 
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -20,6 +21,7 @@ const MAIN = '**/assets/index-*.js', ENGINE = '**/assets/three-*.js'
 
 async function open(browser: Browser, width = 393, height = 852) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, serviceWorkers: 'block' })
+  await quiet(context)
   const page = await context.newPage()
   page.setDefaultTimeout(30_000)
   page.on('pageerror', (e) => { throw e })
