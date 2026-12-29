@@ -37,6 +37,7 @@ const GAMES: { [K in GameId]: Setup<K> } = {
   tennis: { id: 'garden-tennis', name: 'Garden Tennis', version: 1, touch: 'screen', minutes: 10, detail: (r) => r.sides[0].longest, show: (n) => `${n} in a row` },
   drop: { id: 'drop-it', name: 'Drop It!', version: 1, touch: 'ground', minutes: 10, detail: (r) => r.balls, show: (n) => plural(n, 'ball') },
   walk: { id: 'walkies', name: 'Walkies!', version: 1, touch: 'none', minutes: 15, detail: (r) => r.metres, show: (n) => `${n} m` },
+  climb: { id: 'summit-sausage', name: 'Summit Sausage', version: 1, touch: 'ground', minutes: 10, detail: (r) => r.metres, show: (n) => `${n} m` },
 }
 
 /** What each recorded input does. The numbers after it are whole, and small to keep recordings short. */

@@ -30,6 +30,8 @@ export interface DogPose {
   /** How far he has run since he last ducked, and how far a roll takes. */
   rolled: number
   rollLength: number
+  /** 1 spreads his front legs out past his head, to hang on with. */
+  cling?: number
 }
 
 /** Winston in 3D, facing -z with his chest at z = 0. How he should look: docs/WINSTON.md. */
@@ -364,6 +366,7 @@ export class Dog {
       const swing = Math.sin(phase + (side > 0 ? 0.5 : 0) + (front ? 0 : 2.6)) * 0.95 * run
       leg.rotation.x = p.air ? (front ? 1.15 : -1.15) : swing
       leg.rotation.z = turn + side * low * 0.6
+      if (front && p.cling) { leg.position.x += side * 0.12 * p.cling; leg.position.y += 0.22 * p.cling; leg.position.z -= 0.14 * p.cling; leg.rotation.x = 1.5 * p.cling; leg.rotation.y = -side * 0.5 * p.cling; leg.scale.y = 1 + 0.35 * p.cling }
     })
 
     const h = spine(-0.05), lead = at(0).x - at(0.6).x

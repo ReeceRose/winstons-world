@@ -97,6 +97,9 @@ export abstract class Stage<R extends Rules> {
     return { x: camera.position.x + dir.x * depth + e[4] * drop, z: camera.position.z + dir.z * depth + e[6] * drop, sx, sy }
   }
 
+  /** Changes the sky behind the scene. */
+  protected canvasSky(css: string) { this.canvas.style.background = this.css = css }
+
   protected shine(x: number, z: number) { this.sun.position.set(x - 7, 15, z + 6); this.sun.target.position.set(x, 0, z) }
 
   /** Backs the camera away until a patch of ground fits on screen, below the score bar. steep is the height for each metre back. */

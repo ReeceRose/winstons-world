@@ -7,6 +7,7 @@ import { launcher } from '../../games/three/fetch'
 import { pin } from '../../games/three/bowl'
 import { racket, tennisNet } from '../../games/three/tennis'
 import { pool } from '../../games/three/pool'
+import { goat, peak } from '../../games/three/climb'
 import { clump, goose } from '../../games/three/walk'
 import { net } from '../../games/three/ball'
 import { bucket, FOUND, football, palm, parasol, pup, tub } from '../../games/three/things'
@@ -51,20 +52,20 @@ export class ThreeGarden implements GardenView {
     lawn.position.set(10, -0.03, -30)
     this.scene.add(lawn)
     const stones = curved({ map: pathMap }), slab = new THREE.PlaneGeometry(2.9, 3.4).rotateX(-Math.PI / 2).rotateY(Math.PI / 2)
-    for (let i = -10; i < 22; i++) {
+    for (let i = -11; i < 22; i++) {
       const m = solid(slab, stones)
       m.castShadow = false
       m.position.set(i * 3.4, 0, 0)
       this.scene.add(m)
     }
-    for (let i = -5; i < 5; i++) {
+    for (let i = -6; i < 5; i++) {
       add(fences[0], i * 8 + 4, -4.6, Math.PI / 2, 1, false)
       add(hedges[0], i * 8 + 4, -5.6, Math.PI / 2)
       add(trees[(i + 6) % 3][0], i * 8 + 1, -8.2, i, 1.05)
       add(trees[(i + 7) % 3][0], i * 8 + 5.4, -10.5, i * 2, 1.25)
       if (i < 4) add(houses[(i + 8) % 4][0], i * 11 + 5, -19, -Math.PI / 2, 1.1)
     }
-    for (const x of [-27.8, -23.1, -18.4, -13.7, -8.8, -4, 1, 5.9, 10.5, 15.1, 19.7, 24.4, 29.1, 33.8, 38.6]) add(lamps[0], x, -3.6)
+    for (const x of [-32.5, -27.8, -23.1, -18.4, -13.7, -8.8, -4, 1, 5.9, 10.5, 15.1, 19.7, 24.4, 29.1, 33.8, 38.6]) add(lamps[0], x, -3.6)
     for (const [x, z, k] of [[5.6, 2.6, 0.8], [10.4, -2.9, 1], [15.2, 2.9, 0.9], [-0.4, 2.4, 0.7], [20.2, -2.8, 1], [29.4, 2.7, 0.9], [33.6, 2.5, 0.8]]) add(heaps[0], x, z, x, k)
 
     for (let i = 0; i < 56; i++) add(flowers[i % 3], -3 + i * 0.78 + Math.sin(i * 5) * 0.3, 2 + ((i * 7) % 5) * 0.62, i, 0.9 + (i % 4) * 0.12, false)
@@ -100,6 +101,7 @@ export class ThreeGarden implements GardenView {
     for (const [x, z] of [[0.55, -1.5], [0.95, -1.75]]) add(FOUND.tennis, spot('tennis') + x, z, x, 0.85)
     this.sign('GARDEN TENNIS', spot('tennis'), 1.85, -2.8, 2.3)
     add(alley, spot('bowl'), -2.2)
+    add(peak, spot('climb'), -2.3, 0, 0.85); add(goat, spot('climb') - 0.53, -1.85, 0.3, 0.7).position.y = 0.68; this.sign('SUMMIT SAUSAGE', spot('climb'), 2.6, -3.3, 2.4)
     add(stile, spot('walk'), -2.2); add(goose, spot('walk') + 1.15, -1.5, -0.5, 0.95); add(clump, spot('walk') - 1.2, -1.5, 0, 1.1); this.sign('WALKIES!', spot('walk'), 1.95, -2.5, 1.8)
     add(rug, spot('drop'), -2.1); add(FOUND.tennis, spot('drop'), -1.9, 0.6, 2.1); this.sign('DROP IT!', spot('drop'), 1.85, -2.6, 1.7)
     for (const [x, z] of [[0, -1.7], [-0.27, -2.15], [0.27, -2.15], [-0.54, -2.6], [0, -2.6], [0.54, -2.6]]) add(pin, spot('bowl') + x, z, 0, 0.95).position.y = 0.14

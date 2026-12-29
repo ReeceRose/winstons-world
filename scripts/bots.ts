@@ -5,6 +5,7 @@ import type { BathRules } from '../src/games/bath.ts'
 import type { BeachRules } from '../src/games/beach.ts'
 import type { BowlRules } from '../src/games/bowl.ts'
 import type { DropRules } from '../src/games/drop.ts'
+import type { ClimbRules } from '../src/games/climb.ts'
 import { HALF, type FetchRules } from '../src/games/fetch.ts'
 import { HOLES } from '../src/games/badger.ts'
 import { LeafRules } from '../src/games/leaf.ts'
@@ -17,6 +18,7 @@ import type { SurfRules } from '../src/games/surf.ts'
 import { WIND, type TennisRules } from '../src/games/tennis.ts'
 import type { WalkRules } from '../src/games/walk.ts'
 import { heel } from '../test/heel.ts'
+import { scramble } from '../test/scramble.ts'
 import type { Move } from '../src/long-dog-run/ranked.ts'
 import type { Sim } from '../src/long-dog-run/sim.ts'
 import { think } from '../test/bot.ts'
@@ -109,6 +111,10 @@ const BOTS: { [K in GameId]: () => Bot<never> } = {
   walk: (): Bot<WalkRules> => ({
     play: (r) => r.act(heel(r)),
     until: (r) => r.you.z > 40 && r.nosing > 0.5 && Math.abs(r.dog.x) > 1.5, after: 0.5, zoom: 1.2, still: 0.9,
+  }),
+  climb: (): Bot<ClimbRules> => ({
+    play: (r) => { const l = r.phase === 'rest' && r.at > 0.12 ? scramble(r) : undefined; if (l) { r.press(ground(l.x, r.on.y - l.y)); r.release() } },
+    until: (r) => r.high > 26 && r.sausages > 3 && r.phase === 'haul' && r.paws.y - r.bum.y > 2.4, after: 0.9, zoom: 1.5, still: 0.72,
   }),
   fetch: (): Bot<FetchRules> => ({
     play: (r) => {

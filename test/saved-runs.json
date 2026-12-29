@@ -298,5 +298,25 @@
         "steps": 7200
       }
     ]
+  },
+  "summit-sausage": {
+    "version": 1,
+    "results": [
+      {
+        "score": 1537,
+        "detail": 103,
+        "steps": 7770
+      },
+      {
+        "score": 1004,
+        "detail": 67,
+        "steps": 6218
+      },
+      {
+        "score": 907,
+        "detail": 70,
+        "steps": 5760
+      }
+    ]
   }
 }

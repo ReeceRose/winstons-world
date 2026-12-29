@@ -6,6 +6,7 @@ import { BallRules, LEVELS, BALL } from '../src/games/ball.ts'
 import { ANGLE, BathRules, H, middle, ROOMS, SIGHT, W } from '../src/games/bath.ts'
 import { BeachRules } from '../src/games/beach.ts'
 import { BowlRules, FRAMES, marks, totals } from '../src/games/bowl.ts'
+import { ClimbRules, type Ledge, type Slip } from '../src/games/climb.ts'
 import { DropRules, SPOTS, type Place } from '../src/games/drop.ts'
 import { FetchRules } from '../src/games/fetch.ts'
 import { LeafRules } from '../src/games/leaf.ts'
@@ -19,6 +20,7 @@ import { SHORT, WalkRules } from '../src/games/walk.ts'
 import { DEEP, HALF as COURT, TennisRules, WIND } from '../src/games/tennis.ts'
 import { seeded } from './bot.ts'
 import { heel } from './heel.ts'
+import { scramble } from './scramble.ts'
 
 const DT = 1 / 120
 const at = (x: number, z: number, sx = 0, sy = 0): Touch => ({ x, z, sx, sy })
@@ -246,6 +248,73 @@ test('Walkies!: he goes for good and bad alike, and reeling in keeps him out of 
     assert.equal(only.done, !hold, `${kind}, holding: ${hold}`)
     assert.equal(had, hold ? undefined : fuss)
     if (hold) assert.ok(Math.hypot(g.dog.x, g.dog.z - g.you.z) <= SHORT + 0.01)
+  }
+})
+
+const tapLedge = (g: ClimbRules, l?: { x: number; y: number }) => { if (l) { const p = at(l.x, g.on.y - l.y); g.press(p); g.release(p) } }
+const climb = (seed: number, think: (g: ClimbRules) => void) => play(new ClimbRules({ random: seeded(seed) }), 600, think)
+
+test('Summit Sausage: quicker hands climb higher, and mashing, greed and playing it safe do badly', () => {
+  const above = (g: ClimbRules) => g.ledges.filter((l) => l.y > g.bum.y + 0.2)
+  const [quick, slow] = [0.15, 0.6].map((late) => mean((s) => { const g = climb(s, (g) => { if (g.phase === 'rest' && g.at > late) tapLedge(g, scramble(g)) }); assert.ok(g.finished, `seed ${s} never ended`); return g.score }))
+  const safe = mean((s) => climb(s, (g) => { if (g.phase === 'rest' && g.at > 0.3) tapLedge(g, above(g).filter((l) => l.kind === 'rock').sort((a, b) => a.y - b.y)[0]) }).score)
+  const mash = mean((s) => climb(s, (g) => { if (Math.round(g.t * 30) % 6 === 0) tapLedge(g, scramble(g)) }).score)
+  const greedy = mean((s) => climb(s, (g) => { if (g.phase === 'rest' && g.at > 0.3) tapLedge(g, above(g).filter((l) => l.y < g.bum.y + g.reach * 1.35).sort((a, b) => b.y - a.y)[0]) }).score)
+  assert.ok(quick > slow * 1.5 && quick > safe * 2 && safe > mash * 4 && safe > greedy * 4, [quick, slow, safe, mash, greedy].join(', '))
+  assert.equal(climb(1, () => {}).score, 0)
+})
+
+test('Summit Sausage: there is always a safe way up, even for the shortest dog', () => {
+  for (const seed of SEEDS) {
+    const g = new ClimbRules({ random: seeded(seed) }), all = new Set<Ledge>()
+    g.sausages = 0
+    // Lift him up the mountain to see what is laid out.
+    for (let y = 0; y < 300; y += 5) { g.paws.y = g.bum.y = y; g.cloud = y - 8; g.update(DT); for (const l of g.ledges) all.add(l) }
+    const been = new Set([g.on]), next = [g.on]
+    let top = 0
+    for (let l; (l = next.pop()); ) {
+      top = Math.max(top, l.y)
+      for (const n of all) if (!been.has(n) && n.kind === 'rock' && Math.hypot(Math.max(0, Math.abs(n.x - l.x) - n.half + 0.2), n.y - l.y) < g.reach) { been.add(n); next.push(n) }
+    }
+    assert.ok(top > 290, `seed ${seed} stops at ${top} m`)
+  }
+})
+
+test('Summit Sausage: each way to slip, and what it costs', () => {
+  const ledge = (y: number, o: Partial<Ledge> = {}): Ledge => ({ x: 0, y, half: 0.6, kind: 'rock', sausage: false, held: 0, gone: false, ...o })
+  /** Climbs one ledge, then tries another. */
+  const attempt = (second: Ledge, then: (g: ClimbRules) => void = () => {}) => {
+    const g = new ClimbRules({ random: seeded(1) }), slips: Slip[] = []
+    g.ledges = [g.on, ledge(1.5), second]
+    let was: Slip | undefined
+    const wait = (secs: number) => { for (let i = 0; i < secs / DT; i++) { g.update(DT); if (g.slip && !was) slips.push(g.slip); was = g.slip } }
+    tapLedge(g, g.ledges[1]); wait(1)
+    assert.equal(g.on.y, 1.5)
+    tapLedge(g, second); wait(0.25); then(g); wait(3)
+    return { g, slips }
+  }
+  const fine = attempt(ledge(3.2, { sausage: true }))
+  assert.deepEqual([fine.slips, fine.g.on.y, fine.g.sausages], [[], 3.2, 2])
+  assert.deepEqual([attempt(ledge(4.9))].map((r) => [r.slips, r.g.on.y]), [[['far'], 0]])
+  assert.deepEqual([attempt(ledge(3.2, { kind: 'goat' }))].map((r) => [r.slips, r.g.on.y]), [[['goat'], 0]])
+  assert.deepEqual([attempt(ledge(3.2, { kind: 'loose' }))].map((r) => [r.slips, r.g.on.y]), [[['loose'], 1.5]])
+  // Letting go before his bum is up only costs him the stretch.
+  const early = attempt(ledge(3.2), (g) => tapLedge(g, ledge(4.5)))
+  assert.deepEqual([early.slips, early.g.on.y], [['early'], 1.5])
+  const bonk = attempt(ledge(3.2), (g) => { g.boulders.push({ x: 0, y: 5, wait: 0, hit: false }) })
+  assert.deepEqual([bonk.slips, bonk.g.sausages], [['boulder'], 0])
+})
+
+test('Summit Sausage: dragging and the arrow keys reach ledges too', () => {
+  for (const keys of [false, true]) {
+    const g = new ClimbRules({ random: seeded(1) })
+    g.ledges = [g.on, { x: 0, y: 1.6, half: 0.6, kind: 'rock', sausage: false, held: 0, gone: false }]
+    if (keys) g.axis = { x: 0, z: -1 }; else { g.press(at(0, -0.6)); g.drag(at(0.1, -1.6)) }
+    for (let i = 0; i < 0.22 / DT; i++) g.update(DT)
+    assert.equal(g.phase, 'reach')
+    if (keys) g.axis = { x: 0, z: 0 }; else g.release()
+    for (let i = 0; i < 1 / DT; i++) g.update(DT)
+    assert.deepEqual([g.phase, g.on.y, g.slips], ['rest', 1.6, 0], keys ? 'keys' : 'drag')
   }
 })
 

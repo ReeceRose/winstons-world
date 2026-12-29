@@ -1,6 +1,6 @@
 # Garden games
 
-Fourteen short games, played from the garden or from Play on the start screen. All work with one thumb. On a keyboard, use the arrow keys or WASD, and Space.
+Fifteen short games, played from the garden or from Play on the start screen. All work with one thumb. On a keyboard, use the arrow keys or WASD, and Space.
 
 In the garden, tap a spot to walk there, or hold to keep walking. Stopping by a game shows its name and a Play button. Walking never opens a game by itself.
 
@@ -14,6 +14,7 @@ In the garden, tap a spot to walk there, or hold to keep walking. Stopping by a 
 | **Garden Tennis** | Swipe as the ball reaches him | He runs to the ball himself. Early goes left, late goes right, and a faster swipe hits harder. Three misses end it. See below |
 | **Drop It!** | Tap Winston to poke him, tap the ball to grab it | He won't let go of the ball. Grab it while he looks round. The game ends at dinner. See below |
 | **Walkies!** | Let go to let him roam, hold to reel him in | Good sniffs keep him happy. Mud, geese and tangles don't. He lies down when he has had enough. See below |
+| **Summit Sausage** | Tap a ledge, or drag his paws to it and let go | His front paws go first and his bum follows. Tap again before it lands and he slips. The cloud coming up behind ends it. See below |
 | **Fetch!** | Flick up to throw, drag to steer | 6 throws. Points are metres run: ×3 before it bounces, ×2 after one bounce. Leave it lying and a gull takes it |
 | **Leaf Pile Leap** | Hold, let go to leap, hold in the air to flip | Land in the pile. The middle and clean flips score more. Three misses end it |
 | **Paddling Pool Splash** | Tap as the ring closes | Taps play the tune. Runs of 10 raise the multiplier, up to ×4 |
@@ -76,6 +77,24 @@ You walk up the trail by yourself, holding the lead. Winston goes for whatever s
 - **Keyboard.** Hold Space.
 
 The numbers are in `src/games/walk.ts`. Tests check that quicker hands walk further, and that never or always reeling him in does badly.
+
+## Summit Sausage
+
+Winston climbs a mountain by stretching. The score is how high he gets.
+
+- **Stretch.** Tap a ledge and his front paws go for it. Or hold, drag his paws about to see how far they reach, and let go to grab.
+- **Bum.** It comes up behind him. Tap again before it lands and he slips back to where it was. The last 0.13 seconds are forgiven.
+- **Sausages.** Each makes him reach further, but his bum takes longer to follow. He starts with one and can have nine.
+- **Too far.** Tap a ledge he can't reach and he slides down to the one before. Pawprints show what is near enough for the first few metres.
+- **Loose ledges.** The orange stones crumble 1.75 seconds after he grabs them, unless his bum has moved on.
+- **Goats.** They were there first, and butt him off.
+- **Boulders.** From 22 m up. A red stripe shows where one will fall. It knocks him down a ledge and costs a sausage. All of him counts, so a long stretch is easier to hit.
+- **The cloud.** It rises faster the higher he gets, and is never far behind. When it covers his bum, the climb is over.
+- **Points.** 10 a metre, 25 a sausage and 100 at each flag.
+- **Countries.** Pine woods, bare rock, snow, then the night sky above the clouds. They change at a flag every 40 m and go round again.
+- **Keyboard.** Hold the arrows to push his paws about, and let go to grab.
+
+The numbers are in `src/games/climb.ts`. Tests check that quicker hands climb higher, that mashing, greed and playing it safe do badly, and that even a dog with no sausages always has a way up.
 
 ## Playing offline
 

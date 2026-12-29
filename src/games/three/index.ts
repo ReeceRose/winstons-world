@@ -5,6 +5,7 @@ import { BallStage } from './ball'
 import { BathStage } from './bath'
 import { BeachStage } from './beach'
 import { BowlStage } from './bowl'
+import { ClimbStage } from './climb'
 import { DropStage } from './drop'
 import { FetchStage } from './fetch'
 import { LeafStage } from './leaf'
@@ -16,5 +17,5 @@ import { SurfStage } from './surf'
 import { TennisStage } from './tennis'
 import { WalkStage } from './walk'
 
-export const STAGES = { ball: BallStage, beach: BeachStage, fetch: FetchStage, snake: SnakeStage, badger: BadgerStage, leaf: LeafStage, pool: PoolStage, surf: SurfStage, bath: BathStage, park: ParkStage, bowl: BowlStage, tennis: TennisStage, drop: DropStage, walk: WalkStage }
+export const STAGES = { ball: BallStage, beach: BeachStage, fetch: FetchStage, snake: SnakeStage, badger: BadgerStage, leaf: LeafStage, pool: PoolStage, surf: SurfStage, bath: BathStage, park: ParkStage, bowl: BowlStage, tennis: TennisStage, drop: DropStage, walk: WalkStage, climb: ClimbStage }
 export const createStage = (id: GameId, o: StageOptions<Rules>) => new (STAGES[id] as unknown as new (o: StageOptions<Rules>) => Stage<Rules>)(o)
