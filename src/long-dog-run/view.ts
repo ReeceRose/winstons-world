@@ -11,6 +11,8 @@ export interface RunView {
    * With home set, Winston stands and poses for the start screen.
    */
   draw(sim: Sim, dt: number, home: boolean): void
+  /** The top of Winston's head on the start screen, in screen pixels. Call after draw. */
+  head(): { x: number; y: number }
   /** Change what he is wearing. */
   dress(worn: Outfit): void
   /** For one-off effects such as splashes. */

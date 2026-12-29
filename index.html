@@ -18,12 +18,35 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Winston" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <script>
+      // Until the main script arrives: remembers a tap on the menu, and says so if the script can't be loaded.
+      var early
+      addEventListener('click', function (e) {
+        var b = early !== null && e.target.closest('#menu button')
+        if (b) { early = b.id; b.classList.add('waiting') }
+      })
+      addEventListener('error', function (e) { if (e.target.tagName === 'SCRIPT') document.documentElement.classList.add('broken') }, true)
+    </script>
+    <script type="application/json" id="files">[]</script>
   </head>
   <body data-scene="start">
     <canvas id="gl" aria-label="Winston in his world"></canvas>
 
     <main id="start">
       <h1><img src="/logo.svg" alt="Winston's World" width="967" height="352" /></h1>
+      <div id="arriving">
+        <div class="loader" role="status">
+          <!-- Winston from the logo, in two halves with a body that stretches between them. -->
+          <div class="dog" aria-hidden="true">
+            <svg viewBox="0 40 180 312"><path d="M112 224C66 214 40 182 42 138C43 104 26 84 6 76C20 68 36 70 48 80C48 66 42 56 34 50C64 54 82 80 84 114C86 150 104 176 138 192Z" fill="#7a4c33"/><path d="M112 270L116 328Q108 342 116 346H162Q170 334 156 328L160 270Z" fill="#4b2d22"/><path d="M84 240C84 200 112 184 150 184H180V302H140C104 302 84 276 84 240Z" fill="#4b2d22"/><path d="M115 318Q104 334 108 348H166Q174 334 157 322Q146 332 136 322Q126 332 115 318Z" fill="#c98345"/></svg>
+            <i></i>
+            <svg viewBox="740 40 227 312"><path d="M740 184H801V302H740ZM765 270L769 328Q761 342 769 346H815Q823 334 809 328L813 270Z" fill="#4b2d22"/><path d="M768 318Q757 334 761 348H819Q827 334 810 322Q799 332 789 322Q779 332 768 318Z" fill="#c98345"/><g transform="translate(761 40)"><path d="M64 38C58 28 48 22 36 22C46 16 58 18 66 24C64 16 60 11 54 7C68 8 78 16 84 32Z" fill="#7a4c33"/><path d="M22 104C16 58 44 28 82 28C108 28 124 44 134 64C152 72 178 76 194 86C206 94 204 110 192 116C170 126 146 128 124 136C112 152 122 178 118 206C112 246 84 262 50 262L-60 262L-60 150C-10 150 24 150 22 104Z" fill="#4b2d22"/><path d="M200 100C176 96 150 98 128 108C118 114 112 124 114 138C118 142 124 137 126 136C146 128 170 126 192 116C198 112 201 106 200 100Z" fill="#c98345"/><ellipse cx="195" cy="90" rx="11" ry="9" fill="#8b5049"/><ellipse cx="112" cy="53" rx="9" ry="6" transform="rotate(24 112 53)" fill="#c98345"/><circle cx="117" cy="73" r="8.500" fill="#1d0f0b"/><circle cx="120" cy="70" r="2.800" fill="#fff"/><path d="M30 160Q66 186 113 166L118 184Q66 206 24 178Z" fill="#1c94a6"/><path d="M68 50C42 52 30 84 26 118C22 152 6 172 8 204C20 196 26 204 32 216C42 204 50 208 58 214C62 200 74 202 84 196C76 170 96 142 94 108C92 78 90 50 68 50Z" fill="#7a4c33"/></g></svg>
+            <b></b>
+          </div>
+          <p>Winston is on his way…</p>
+        </div>
+        <div class="trouble" role="alert"><p>That didn’t load. Check your connection.</p><button onclick="location.reload()">Try again</button></div>
+      </div>
       <div id="menu">
         <button class="primary" id="start-play">Play</button>
         <div class="trio">
@@ -48,6 +71,9 @@
       </div>
     </header>
 
+    <!-- Just for fun, so screen readers aren't interrupted by it. -->
+    <div id="balloon" aria-hidden="true" hidden><p></p></div>
+
     <section id="prompt" class="hub-only" aria-live="polite" hidden>
       <div><h2 id="prompt-name"></h2><p id="prompt-blurb"></p></div>
       <button class="primary" id="prompt-go"></button>
@@ -65,14 +91,20 @@
       <div><b></b><span></span></div>
       <button class="chip" id="g-pause-btn">Pause</button>
     </div>
+    <ol id="g-sheet" class="game-only" aria-label="Score card" hidden></ol>
     <button id="g-boost" class="game-only">Zoom</button>
     <div id="toast" class="run-only" role="status" hidden></div>
 
+    <dialog id="loading" aria-labelledby="loading-title">
+      <h2 id="loading-title"></h2>
+      <div id="loading-wait"></div>
+      <div class="actions"><button id="loading-cancel" autofocus>Cancel</button></div>
+    </dialog>
+
     <dialog id="g-games" aria-labelledby="g-games-title">
-      <h2 id="g-games-title">Pick a game</h2>
-      <div id="g-list" class="g-list"></div>
+      <div class="g-top"><h2 id="g-games-title">Pick a game</h2><button id="g-close">Close</button></div>
+      <div id="g-cards"></div>
       <p class="hint" id="g-offline" hidden>Saved on this device, so you can play with no signal.</p>
-      <div class="actions"><button id="g-close">Close</button></div>
     </dialog>
 
     <dialog id="g-ball" aria-labelledby="g-ball-title">
@@ -82,6 +114,18 @@
         <button id="g-cup"><strong>Cup run</strong><span>All twelve levels in a row, for the leaderboard.</span></button>
       </div>
       <div class="actions"><button id="g-ball-close">Close</button></div>
+    </dialog>
+
+    <dialog id="g-bowl" aria-labelledby="g-bowl-title">
+      <h2 id="g-bowl-title">Sausage Bowling</h2>
+      <div class="g-list">
+        <button class="wide" data-players="0" autofocus><strong>Just me</strong><span>Ten frames, for the leaderboard.</span></button>
+        <button data-players="2"><strong>2 players</strong></button>
+        <button data-players="3"><strong>3 players</strong></button>
+        <button data-players="4"><strong>4 players</strong></button>
+      </div>
+      <p class="hint">Take turns on this device. Everyone gets their own Winston.</p>
+      <div class="actions"><button id="g-bowl-close">Close</button></div>
     </dialog>
 
     <dialog id="g-over" aria-labelledby="g-title">
@@ -133,16 +177,18 @@
 
     <dialog id="board" aria-labelledby="board-title">
       <h2 id="board-title">Leaderboard</h2>
-      <div class="tabs" id="board-games" role="group" aria-label="Game"></div>
-      <div class="tabs" role="group" aria-label="When">
-        <button id="board-today">Today</button>
-        <button id="board-all">All time</button>
+      <div id="board-pick">
+        <div id="board-games"></div>
+        <div class="tabs" role="group" aria-label="When">
+          <button id="board-today">Today</button>
+          <button id="board-all">All time</button>
+        </div>
       </div>
       <div id="board-list" tabindex="0" aria-live="polite"></div>
-      <p class="hint">Today resets at midnight UTC.</p>
+      <p class="hint" id="board-reset">Today resets at midnight UTC.</p>
       <div class="actions">
-        <button class="primary" id="board-close" autofocus>Done</button>
         <button id="board-who">Change name</button>
+        <button class="primary" id="board-close" autofocus>Done</button>
       </div>
     </dialog>
 

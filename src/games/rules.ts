@@ -21,6 +21,8 @@ export interface RuleOptions {
 export interface Ending { title: string; big: string; detail: string; next?: string }
 /** A number and its label. There are always three, to match the bar at the top of the screen. */
 export type Hud = [string, string][]
+/** One frame on a bowling score card. */
+export interface SheetBox { top: string; low: string; now: boolean }
 
 /** What every garden game has in common. No drawing, sound, storage or browser code. */
 export abstract class Rules {
@@ -34,6 +36,8 @@ export abstract class Rules {
   /** Arrow keys, each from -1 to 1. */
   axis: Spot = { x: 0, z: 0 }
   finger?: Touch
+  /** A score card to show under the bar. Replaced, never changed, when there is something new on it. */
+  sheet?: SheetBox[]
   level: number
   protected random: () => number
   private emit: (e: GameEvent) => void

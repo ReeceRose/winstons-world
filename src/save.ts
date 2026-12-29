@@ -31,10 +31,12 @@ export interface Save {
   /** The name on the leaderboard, and a private ID. Empty until the first score is saved. */
   name: string
   player: string
+  /** Whether that ID came from an email. */
+  signedIn: boolean
 }
 
 const KEY = 'winstons-world'
-const fresh: Save = { treats: 0, owned: ['jumper'], worn: {}, best: 0, longest: 0, bests: {}, finds: [], stars: [], muted: false, name: '', player: '' }
+const fresh: Save = { treats: 0, owned: ['jumper'], worn: {}, best: 0, longest: 0, bests: {}, finds: [], stars: [], muted: false, name: '', player: '', signedIn: false }
 
 function load(): Save {
   try {

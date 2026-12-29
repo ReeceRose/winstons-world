@@ -14,7 +14,7 @@
 html, body { height: 100%; overflow: hidden; background: linear-gradient(#8ecbd2, #f8e6bd 46%); overscroll-behavior: none; }
 body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-body:not([data-scene='run']) .run-only:not(#toast), body:not([data-scene='run'], [data-scene='game']) #toast, body:not([data-scene='game']) .game-only, body:not([data-scene='hub']) .hub-only, body:not([data-scene='start']) #start { display: none !important; }
+body:not([data-scene='run']) .run-only:not(#toast), body:not([data-scene='run'], [data-scene='game']) #toast, body:not([data-scene='game']) .game-only, body:not([data-scene='hub']) .hub-only, body:not([data-scene='start'], [data-scene='hub']) #balloon, body:not([data-scene='start']) #start { display: none !important; }
 
 h1, h2, .big, .primary, :is(#hud, #g-hud) b { font-family: var(--display); font-weight: 400; }
 button { font: inherit; font-weight: 650; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
@@ -30,7 +30,32 @@ button.primary:hover { background: #8c3120; }
 .actions button:not(.primary) { background: var(--cream-deep); padding: 12px 8px; border-radius: 999px; }
 .actions button:not(.primary):hover { background: #e0cb9e; }
 
+/* Loading looks the same everywhere: Winston stretches until he reaches the sausage. It waits a moment, so quick loads don't flash. */
+.loader { animation: appear .2s .15s both; }
+.loader p { margin-top: 8px; font-weight: 650; text-align: center; }
+.dog { position: relative; display: flex; width: 236px; height: 56px; margin: auto; }
+.dog svg { flex: none; height: 100%; }
+.dog i { flex: none; width: 60px; margin: 0 -1px; background: linear-gradient(transparent 46.2%, #4b2d22 0 84%, transparent 0); animation: stretch 1s ease-in-out infinite alternate; }
+.measured .dog i { width: calc(6px + var(--done, 0) * 102px); animation: none; transition: width .4s; }
+.dog b { position: absolute; z-index: -1; right: 0; top: 40%; width: 34px; height: 13px; border-radius: 99px; background: var(--sausage); }
+.trouble p { margin: 0 0 10px; line-height: 1.4; }
+.trouble button { background: var(--cream-deep); padding: 10px 22px; border-radius: 999px; }
+.trouble button:hover { background: #e0cb9e; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes stretch { from { width: 6px; } to { width: 108px; } }
+@keyframes shimmer { from { opacity: .35; } }
+
 #start { position: fixed; inset: 0; pointer-events: none; }
+/* Where Winston will stand. */
+#arriving { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: max-content; max-width: calc(100vw - 32px); background: var(--cream); border-radius: 24px; padding: 16px 22px; text-align: center; pointer-events: auto; isolation: isolate; animation: appear .2s .15s both; }
+#arriving:has(.loader + .trouble) .trouble, .broken #arriving .loader, .ready #arriving { display: none; }
+.broken #arriving:has(.loader + .trouble) .trouble { display: block; }
+body:has(dialog[open]) #arriving, #start:has(#wardrobe:not([hidden])) #arriving { visibility: hidden; }
+#menu .waiting { opacity: .6; }
+/* Filled in by the main script. Until then they keep their space. */
+#menu-treats:empty::before { content: '\200b'; }
+#start-who:empty { visibility: hidden; }
+#start-who:empty::before { content: '\200b'; }
 #start h1 { position: absolute; top: max(26px, calc(env(safe-area-inset-top) + 12px)); left: 50%; translate: -50%; width: min(86vw, 58dvh, 480px); }
 #start h1 img { width: 100%; height: auto; display: block; }
 #menu, #wardrobe {
@@ -67,6 +92,32 @@ header {
 #prompt p { font-size: .98rem; line-height: 1.35; }
 #prompt button { flex: none; }
 
+/* Comic book balloons. The box is moved by a transform, so the pop is on the text's own box. */
+#balloon { position: fixed; top: 0; left: 0; width: max-content; max-width: min(330px, calc(100vw - 24px)); pointer-events: none; }
+#balloon p {
+  position: relative; font-family: var(--display); font-size: clamp(1.05rem, 4.4vw, 1.3rem); line-height: 1.2; text-align: center; text-wrap: balance;
+  background: #fffdf6; border: 4px solid var(--fur); border-radius: 28px; padding: 13px 20px; transform-origin: var(--tail) 100%; animation: pop .18s ease-out;
+}
+#balloon p::before, #balloon p::after { content: ''; position: absolute; }
+#balloon[data-kind='say'] p::before, #balloon[data-kind='say'] p::after { left: calc(var(--tail) - 18px); top: 100%; width: 28px; height: 24px; background: var(--fur); clip-path: polygon(0 0, 100% 0, 70% 100%); }
+#balloon[data-kind='say'] p::after { left: calc(var(--tail) - 12px); top: calc(100% - 1px); width: 17px; height: 16px; background: #fffdf6; }
+#balloon[data-kind='think'] p { border-radius: 40px; padding-inline: 26px; }
+#balloon[data-kind='think'] p::before, #balloon[data-kind='think'] p::after { border: 4px solid var(--fur); border-radius: 50%; background: #fffdf6; }
+#balloon[data-kind='think'] p::before { left: calc(var(--tail) - 18px); top: calc(100% - 2px); width: 20px; height: 16px; }
+#balloon[data-kind='think'] p::after { left: calc(var(--tail) - 4px); top: calc(100% + 14px); width: 12px; height: 11px; }
+#balloon[data-kind='bark'] p {
+  --burst: polygon(96.0% 50.0%, 87.3% 57.4%, 96.2% 69.1%, 81.6% 71.1%, 82.5% 82.5%, 71.1% 81.6%, 69.1% 96.2%, 57.4% 87.3%, 50.0% 96.0%, 42.6% 87.3%, 30.9% 96.2%, 28.9% 81.6%, 17.5% 82.5%, 18.4% 71.1%, 3.8% 69.1%, 12.7% 57.4%, 4.0% 50.0%, 12.7% 42.6%, 3.8% 30.9%, 18.4% 28.9%, 17.5% 17.5%, 28.9% 18.4%, 30.9% 3.8%, 42.6% 12.7%, 50.0% 4.0%, 57.4% 12.7%, 69.1% 3.8%, 71.1% 18.4%, 82.5% 17.5%, 81.6% 28.9%, 96.2% 30.9%, 87.3% 42.6%);
+  isolation: isolate; font-size: clamp(1.7rem, 7vw, 2.4rem); color: var(--sausage); white-space: nowrap; rotate: -5deg;
+  background: var(--fur); border: 0; border-radius: 0; padding: 40px 54px; clip-path: var(--burst);
+}
+#balloon[data-kind='bark'] p::before { inset: 6px 8px; background: #ffd257; clip-path: var(--burst); z-index: -1; }
+/* Short screens have less room above his head. */
+@media (max-height: 600px) {
+  #balloon { max-width: min(280px, calc(100vw - 24px)); }
+  #balloon p { font-size: .9rem; line-height: 1.15; border-width: 3px; padding: 8px 14px; }
+  #balloon[data-kind='bark'] p { font-size: 1.4rem; padding: 25px 38px; }
+}
+
 :is(#hud, #g-hud) {
   position: fixed; top: max(12px, env(safe-area-inset-top)); left: var(--pad); right: var(--pad);
   display: flex; align-items: center; gap: clamp(6px, 2vw, 14px); pointer-events: none;
@@ -96,7 +147,10 @@ dialog {
 dialog::backdrop { background: rgba(43, 23, 18, .35); }
 dialog h2 { font-size: 1.9rem; line-height: 1.1; }
 dialog p { margin-top: 6px; line-height: 1.45; }
+#g-detail { text-wrap: balance; }
 .big { font-size: 4.2rem; line-height: 1; color: var(--sausage); }
+
+#loading-wait { margin-top: 18px; isolation: isolate; }
 
 #items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .item { background: var(--cream-deep); border-radius: 14px; padding: 9px 6px; display: grid; gap: 2px; align-content: space-between; text-align: center; line-height: 1.15; font-size: .95rem; }
@@ -107,9 +161,48 @@ dialog p { margin-top: 6px; line-height: 1.45; }
 
 .g-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 .g-list button { background: var(--cream-deep); border-radius: 16px; padding: 11px 14px; text-align: left; line-height: 1.2; }
+#g-bowl .g-list { grid-template-columns: repeat(3, 1fr); }
+#g-bowl .g-list button { text-align: center; }
+#g-bowl .wide { grid-column: 1 / -1; }
+#g-bowl .hint { margin-top: 12px; }
 .g-list button:hover { background: #e0cb9e; }
 .g-list strong { display: block; font-family: var(--display); font-weight: 400; font-size: 1.08rem; }
 .g-list span { display: block; font-size: .85rem; font-weight: 500; margin-top: 3px; }
+
+/* Long Dog Run and Sausage Bowling are bigger, so that twelve games fill every row. */
+#g-games { width: min(1060px, calc(100vw - 28px)); padding: 0 20px 16px; }
+.g-top { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; background: var(--cream); padding: 16px 4px 12px; }
+#g-close { background: var(--cream-deep); padding: 9px 18px; border-radius: 999px; }
+#g-close:hover { background: #e0cb9e; }
+#g-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.card { position: relative; display: flex; flex-direction: column; background: var(--cream-deep); border-radius: 18px; padding: 0; overflow: hidden; text-align: left; line-height: 1.2; }
+.card:hover { background: #e0cb9e; }
+.shot { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; }
+.shot::before { content: ''; position: absolute; inset: 0; background: #d3bd8f; animation: shimmer .8s ease-in-out infinite alternate; }
+.shot.in::before { animation: none; }
+.shot > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+@media (min-width: 900px) { .shot { aspect-ratio: 15 / 8; } }
+.about { padding: 9px 14px 11px; text-wrap: balance; }
+.about strong { display: block; font-family: var(--display); font-weight: 400; font-size: 1.08rem; }
+.about span { display: block; font-size: .85rem; font-weight: 500; margin-top: 2px; }
+.card:nth-child(-n+2) { grid-column: span 2; min-height: 170px; }
+.card:nth-child(-n+2) .shot { position: absolute; inset: 0; aspect-ratio: auto; }
+.card:nth-child(-n+2) .about { position: relative; margin: 10px auto auto 10px; background: var(--cream); border-radius: 12px; }
+.card:nth-child(-n+2) strong { font-size: 1.4rem; }
+@media (min-width: 640px) {
+  #g-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .card:first-child { grid-row: span 2; }
+}
+
+/* A bowling score card, under the score bar. */
+#g-sheet {
+  position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 58px); left: var(--pad); right: var(--pad); max-width: 460px; padding: 0; list-style: none;
+  display: grid; grid-template-columns: repeat(9, 1fr) 1.45fr; background: var(--cream); border-radius: 12px; overflow: hidden; pointer-events: none; text-align: center; line-height: 1.15;
+}
+#g-sheet li { display: grid; grid-template-rows: 1.15em 1.15em; padding: 4px 0; font-size: .85rem; border-left: 1px solid var(--cream-deep); }
+#g-sheet li:first-child { border: 0; }
+#g-sheet .now { background: #ffd98a; }
+#g-sheet span { white-space: nowrap; word-spacing: -.08em; }
 
 #g-boost {
   position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); width: 92px; height: 92px; border-radius: 50%;
@@ -119,15 +212,20 @@ dialog p { margin-top: 6px; line-height: 1.45; }
 body:not([data-game='park']) #g-boost { display: none; }
 [data-game='park'] #toast.hint { bottom: max(136px, calc(env(safe-area-inset-bottom) + 124px)); }
 #g-offline { margin-top: 12px; }
+/* Browsers put their own arrow hard against the edge, so draw one. */
 #board-games select {
-  font: inherit; font-weight: 650; color: inherit; background: var(--cream-deep); border: 0; border-radius: 999px; padding: 11px 18px; touch-action: manipulation; cursor: pointer;
+  appearance: none; -webkit-appearance: none; width: 100%; font: inherit; font-weight: 650; color: inherit; text-overflow: ellipsis;
+  background: var(--cream-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9' fill='none' stroke='%234b2d22' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 18px center / 14px 9px;
+  border: 0; border-radius: 14px; padding: 12px 44px 12px 18px; touch-action: manipulation; cursor: pointer;
 }
-#board-games select:focus-visible { outline: 3px solid var(--collar); outline-offset: 3px; }
+#board-games select:hover { background-color: #e0cb9e; }
+#board-games select:focus { outline: none; }
+body[data-keys] #board-games select:focus-visible { outline: 3px solid var(--collar); outline-offset: 3px; }
 
 button.link { background: none; padding: 6px; color: #146f7d; text-decoration: underline; text-underline-offset: 3px; }
 .hint { font-size: .9rem; }
 .hint.bad { color: #8c3120; font-weight: 650; }
-#over-rank, #g-rank { margin-top: 14px; }
+#over-rank, #g-rank { margin-top: 14px; isolation: isolate; }
 /* The first time, the score above is the best score. */
 #over:has(.who) #over-best { display: none; }
 .rank { font-family: var(--display); font-size: 1.7rem; line-height: 1.15; }
@@ -144,11 +242,14 @@ button.link { background: none; padding: 6px; color: #146f7d; text-decoration: u
 .who input[type='email'], .who .hint { grid-column: 1 / -1; margin: 0; }
 #player-form { margin-top: 14px; }
 
-#board[open] { display: flex; flex-direction: column; height: min(640px, calc(100dvh - 28px)); overflow: hidden; }
-.tabs { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
-.tabs button { background: var(--cream-deep); padding: 9px 18px; border-radius: 999px; }
+#board[open] { display: flex; flex-direction: column; height: min(600px, calc(100dvh - 28px)); overflow: hidden; }
+#board-pick { display: grid; gap: 8px; margin-top: 16px; }
+.tabs { display: flex; gap: 4px; padding: 4px; background: var(--cream-deep); border-radius: 14px; }
+.tabs button { flex: 1; background: none; padding: 8px 12px; border-radius: 10px; white-space: nowrap; }
 .tabs button[aria-pressed='true'] { background: #14724d; color: #fff; }
 #board-list { flex: 1; min-height: 0; overflow: hidden auto; margin-top: 12px; touch-action: pan-y; overscroll-behavior: contain; }
+#board-list { isolation: isolate; }
+#board-list:has(> p, > .loader) { display: grid; place-content: center; }
 #board table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 #board td { padding: 8px 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--cream-deep); }
 #board td:first-child { width: 2.6em; font-weight: 650; }
@@ -157,16 +258,19 @@ button.link { background: none; padding: 6px; color: #146f7d; text-decoration: u
 /* Your row stays in view however far you scroll. */
 #board .you td { position: sticky; top: 0; bottom: 0; background: #ffd98a; border-color: #ffd98a; }
 #board .actions { margin-top: 12px; }
+#board .actions button { flex-basis: 0; padding-inline: 8px; }
 
 @media (min-aspect-ratio: 1/1) {
   #start h1 { left: 5vw; translate: none; top: 9dvh; width: min(40vw, 72dvh); }
   /* Trees sit behind the logo here, so give it a cream edge. */
   #start h1 img { filter: drop-shadow(2px 2px 0 var(--cream)) drop-shadow(-2px -2px 0 var(--cream)) drop-shadow(2px -2px 0 var(--cream)) drop-shadow(-2px 2px 0 var(--cream)); }
+  #arriving { left: 73%; }
   #menu, #wardrobe { left: 5vw; translate: none; bottom: 9dvh; width: min(40vw, 400px); }
 }
 @media (max-height: 480px) {
   .actions { margin-top: 12px; }
   .actions button.primary { flex-basis: 0; }
+  #g-sheet { top: max(12px, env(safe-area-inset-top)); left: calc(var(--pad) + 290px); right: calc(var(--pad) + 92px); }
   [data-scene='game'] #toast.hint { left: var(--pad); translate: none; width: min(210px, 26vw); font-size: 1rem; }
   #prompt { left: auto; right: var(--pad); transform: none; width: min(400px, 60vw); padding: 9px 10px 9px 18px; }
   #start h1 { width: min(36vw, 60dvh); top: 5dvh; }
@@ -182,13 +286,16 @@ button.link { background: none; padding: 6px; color: #146f7d; text-decoration: u
   #wardrobe .primary { padding: 9px; }
   .big { font-size: 3rem; }
   dialog { padding: 16px 22px; }
+  #board-pick { grid-template-columns: 1fr 1fr; margin-top: 10px; }
   .actions { margin-top: 12px; }
+  #g-games { padding: 0 16px 16px; }
+  .g-top { padding: 10px 2px 8px; }
   #over { width: min(560px, calc(100vw - 28px)); }
   #over .who { grid-template-columns: 1fr 1fr auto; }
   #over .who input[type='email'] { grid-area: 1 / 2; }
   #over .who button { grid-area: 1 / 3; }
 }
-@media (prefers-reduced-motion: reduce) { #toast { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #toast, #balloon p, .dog i, .shot::before { animation: none; } }
 
 /* The smallest phones, so three choices still fit in one row. */
 @media (max-width: 350px) {

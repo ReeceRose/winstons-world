@@ -100,22 +100,22 @@
     ]
   },
   "fetch": {
-    "version": 1,
+    "version": 2,
     "results": [
       {
-        "score": 152,
-        "detail": 79,
-        "steps": 6807
+        "score": 293,
+        "detail": 31,
+        "steps": 2604
       },
       {
-        "score": 236,
-        "detail": 84,
-        "steps": 6609
+        "score": 301,
+        "detail": 29,
+        "steps": 2574
       },
       {
-        "score": 241,
-        "detail": 89,
-        "steps": 6603
+        "score": 261,
+        "detail": 36,
+        "steps": 3003
       }
     ]
   },
@@ -216,6 +216,26 @@
         "score": 5,
         "detail": 5,
         "steps": 101
+      }
+    ]
+  },
+  "sausage-bowling": {
+    "version": 1,
+    "results": [
+      {
+        "score": 118,
+        "detail": 3,
+        "steps": 7403
+      },
+      {
+        "score": 89,
+        "detail": 0,
+        "steps": 7578
+      },
+      {
+        "score": 84,
+        "detail": 1,
+        "steps": 7600
       }
     ]
   }

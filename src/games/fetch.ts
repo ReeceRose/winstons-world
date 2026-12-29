@@ -54,15 +54,22 @@ export class FetchRules extends Rules {
 
   /** power runs from 0 to 1. aim is how far to the side, from -1 to 1. */
   throw(power: number, aim: number) {
-    const b = this.ball, far = 9 + power * (8 + this.throwNo * 1.3)
-    Object.assign(b, { y: 1.2, vx: aim * 3 + (this.random() - 0.5) * 2.4, vy: 8.5 + power * 4.5, vz: far })
+    // Winston can just get under a hard throw if nothing slows him down. Later ones need a bounce.
+    const b = this.ball, far = 7 + power * (2.2 + this.throwNo * 0.22)
+    Object.assign(b, { y: 1.2, vx: aim * 3 + (this.random() - 0.5) * 2.4, vy: 9 + power * 4, vz: far })
     this.phase = 'chase'; this.bounces = 0; this.flown = 0; this.start = this.z; this.lying = 0; this.charge = 0; this.wait = 0
     this.finger = undefined
     this.hazards = []
-    const n = 1 + this.throwNo
-    for (let i = 0; i < n; i++) this.hazards.push({ kind: this.throwNo > 1 && this.random() < 0.45 ? 'dog' : 'puddle', x: (this.random() * 2 - 1) * (HALF - 0.8), z: this.z + 8 + ((i + this.random() * 0.6) / n) * far * 2, r: 0.8, hit: false, look: this.random() })
-    this.sound('jump'); this.sound('bark')
     this.predict()
+    const n = 1 + this.throwNo, land = this.land!, run = land.z - this.z
+    for (let i = 0; i < n; i++) {
+      const kind = this.throwNo > 1 && this.random() < 0.45 ? 'dog' : 'puddle', z = this.z + 5 + ((i + this.random() * 0.6) / n) * run
+      let x = (this.random() * 2 - 1) * (HALF - 0.8)
+      // Never right where the ball comes down.
+      if (Math.abs(z - land.z) < 2.5 && Math.abs(x - land.x) < 1.8) x = land.x + (land.x > 0 ? -1.8 : 1.8)
+      this.hazards.push({ kind, x, z, r: 0.8, hit: false, look: this.random() })
+    }
+    this.sound('jump'); this.sound('bark')
     if (this.throwNo === 1) this.say('Drag to steer under it', true)
   }
 
@@ -70,7 +77,8 @@ export class FetchRules extends Rules {
     const b = this.ball, t = (b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * G * b.y))) / G
     this.land = b.vy === 0 && b.y < 0.2 ? undefined : { x: this.fold(b.x + b.vx * t), z: b.z + b.vz * t }
   }
-  private fold(x: number) { return x > HALF ? 2 * HALF - x : x < -HALF ? -2 * HALF - x : x }
+  /** Allows for the speed lost bouncing off a fence. */
+  private fold(x: number) { const over = Math.abs(x) - HALF; return over > 0 ? Math.sign(x) * (HALF - over * 0.7) : x }
 
   protected step(dt: number) {
     const b = this.ball

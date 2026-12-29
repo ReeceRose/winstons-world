@@ -97,6 +97,7 @@ export class LongDogRun {
     }
   }
   draw(dt: number) { this.view.draw(this.before ? between(this.before, this.sim, this.spare / STEP) : this.sim, dt, this.home) }
+  head() { return this.view.head() }
   resize() { this.view.resize(); this.yard?.resize() }
   dispose() { this.view.dispose() }
 

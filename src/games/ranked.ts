@@ -1,7 +1,7 @@
 import { seeded, STEP, type Play, type RankedGame } from '../leaderboard/replay.ts'
 import { CUP } from './ball.ts'
 import { RULES, type GameId } from './list.ts'
-import type { GameEvent, Rules, Touch } from './rules.ts'
+import { plural, type GameEvent, type Rules, type Touch } from './rules.ts'
 
 type Made = { [K in GameId]: InstanceType<(typeof RULES)[K]> }
 interface Setup<K extends GameId> {
@@ -25,12 +25,14 @@ const GAMES: { [K in GameId]: Setup<K> } = {
   badger: { id: 'badger-patrol', name: 'Badger Patrol', version: 1, touch: 'ground', minutes: 10, detail: (r) => r.booped, show: (n) => `${n} boops` },
   // Ranked on the cup run, which is all twelve levels in a row.
   ball: { id: 'big-ball', name: 'Big Ball Cup', version: 1, touch: 'ground', minutes: 10, detail: (r) => Math.round(r.total), show: (n) => `${n} s` },
-  fetch: { id: 'fetch', name: 'Fetch!', version: 1, touch: 'screen', minutes: 10, detail: (r) => r.longest, show: (n) => `${n} m` },
+  fetch: { id: 'fetch', name: 'Fetch!', version: 2, touch: 'screen', minutes: 10, detail: (r) => r.longest, show: (n) => `${n} m` },
   leaf: { id: 'leaf-pile-leap', name: 'Leaf Pile Leap', version: 1, touch: 'none', minutes: 15, detail: (r) => r.leaps, show: (n) => `${n} leaps` },
   pool: { id: 'paddling-pool', name: 'Paddling Pool', version: 1, touch: 'none', minutes: 5, detail: (r) => r.perfect, show: (n) => `${n} perfect` },
   bath: { id: 'bath-escape', name: 'Bath Escape', version: 1, touch: 'ground', minutes: 15, detail: (r) => r.room, show: (n) => `${n} rooms` },
   beach: { id: 'beach-day', name: 'Beach Day', version: 1, touch: 'ground', minutes: 10, detail: (r) => r.finds.length, show: (n) => `${n} finds` },
   surf: { id: 'surf-sausage', name: 'Surf Sausage', version: 1, touch: 'screen', minutes: 10, detail: (r) => Math.floor(r.z), show: (n) => `${n} m` },
+  // Only a game alone is ranked. Any other level is that many players taking turns.
+  bowl: { id: 'sausage-bowling', name: 'Sausage Bowling', version: 1, touch: 'screen', minutes: 15, detail: (r) => r.strikes, show: (n) => plural(n, 'strike') },
 }
 
 /** What each recorded input does. The numbers after it are whole, and small to keep recordings short. */

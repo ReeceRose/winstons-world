@@ -34,6 +34,12 @@ export interface DogPose {
 
 /** Winston in 3D, facing -z with his chest at z = 0. How he should look: docs/WINSTON.md. */
 export class Dog {
+  /** The top of his head in screen pixels, as last drawn. */
+  crown(camera: THREE.Camera) {
+    const p = this.head.localToWorld(new THREE.Vector3(0, 0.26, -0.1)).project(camera)
+    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight }
+  }
+
   group = new THREE.Group()
   private body: THREE.BufferGeometry
   private legs: THREE.Group[] = []

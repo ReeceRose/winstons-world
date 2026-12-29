@@ -8,6 +8,9 @@ There is no login. After their first run, players type a dog's name and, if they
 
 - With an email, the player's ID is a hash of it, made in the browser. The same email finds the same row on any device or in a private window. The email itself is never sent or saved.
 - Without one, the ID is random and lives in that browser's storage.
+- Adding an email later moves the scores to it. If the email already has a row, the two are joined and the better score on each board is kept.
+- Changing from one email to another moves nothing, because it may be someone else in the family.
+- Signing in, or opening a board, raises the bests shown on this device to match the player's scores. It never lowers them.
 - The server hashes the ID again before storing it, and never sends it back.
 - Nobody checks that an email belongs to the person typing it. Someone who knows a player's email could add scores to their row or rename it, but never lower a score.
 
@@ -52,6 +55,6 @@ Its rules must give the same result in every browser and in Node:
 
 Neon Postgres, project `winstons-world`, with one `main` branch. The tables are in `server/schema.sql`. The site needs two secrets on Vercel: `DATABASE_URL` and `LEADERBOARD_SECRET`.
 
-`npm run dev`, `npm test` and `npm run test:browser` never touch it. They use an empty Postgres in memory (`server/local.ts`).
+`npm run dev`, `npm test` and `npm run test:browser` never touch it. They use a local Postgres (`server/local.ts`). The tests start with an empty one in memory. `npm run dev` keeps its own in `node_modules/.cache/leaderboard`; stop the server and delete that folder to start again.
 
 To take a name off the board, delete its row from `players`. Its scores go with it.

@@ -2,6 +2,7 @@ import '@fontsource/bagel-fat-one/latin.css'
 import '@fontsource-variable/figtree/wght.css'
 import './style.css'
 import { music, sfx, unlockAudio } from './audio'
+import { Chatter, type Remark } from './chatter'
 import type { GameId } from './games/list'
 import type { Arcade } from './games/play'
 import { Hub, PLACES, type Place } from './hub'
@@ -10,7 +11,9 @@ import { catchUp, prepare, take } from './leaderboard/client'
 import { openBoards, showRank } from './leaderboard/screens'
 import type { LongDogRun, Result } from './long-dog-run'
 import { longDogRun } from './long-dog-run/ranked'
+import { download, loader, LoadError, measurable, slow, trouble } from './loader'
 import { keepOffline, saved } from './offline'
+import { openPicker } from './picker'
 import { ITEMS, persist, save, type Item } from './save'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -25,19 +28,93 @@ addEventListener('resize', () => run?.resize())
 // The 3D engine is most of the download, so the logo and buttons show first.
 let loading: Promise<LongDogRun> | undefined
 function loadRun() {
-  loading ??= import('./long-dog-run').then(({ LongDogRun }) => {
-    run = new LongDogRun({ canvas: $<HTMLCanvasElement>('gl'), touch, calm, onOver: showResult, say })
-    document.body.classList.add('ready')
-    return run
+  if (loading) return loading
+  $('arriving').replaceChildren(loader('Winston is on his way…', measurable))
+  loading = fetchRun()
+  loading.then(keepOffline, (e) => {
+    console.error(e)
+    loading = undefined
+    $('arriving').replaceChildren(sorry(e, () => void loadRun().catch(() => {})))
   })
-  loading.catch(() => { loading = undefined })
   return loading
 }
+
+async function fetchRun() {
+  // Text painted on 3D signs can't trigger a font load by itself. Without the font, plain letters will do.
+  const font = document.fonts.load('20px "Bagel Fat One"').catch(() => {})
+  await download()
+  await Promise.race([font, new Promise((done) => setTimeout(done, 3000))])
+  const [{ LongDogRun }] = await Promise.all([import('./long-dog-run'), import('./games/play')]).catch((e) => { throw new LoadError(String(e), true) })
+  run = new LongDogRun({ canvas: $<HTMLCanvasElement>('gl'), touch, calm, onOver: showResult, say })
+  document.body.classList.add('ready')
+  return run
+}
+
+/** Only a failed download is worth blaming on the connection. */
+function sorry(e: unknown, again: () => void) {
+  if (!(e instanceof LoadError)) return trouble('Winston can’t be drawn here. Try another browser.', again)
+  return trouble('That didn’t load. Check your connection.', e.reload ? () => location.reload() : again)
+}
+
+/** Counts attempts to go somewhere, so one that was cancelled does nothing when it finishes loading. */
+let trip = 0
+/** Opens a game or the garden, behind the loading screen if anything is still on its way. `again` starts over after a failure. */
+async function go<T>(title: string, again: () => void, ticket: () => Promise<T>, begin: (game: LongDogRun, ticket: T) => void) {
+  const mine = ++trip, d = $<HTMLDialogElement>('loading')
+  $('loading-title').textContent = title
+  $('loading-wait').replaceChildren(loader('Loading…', measurable && !run))
+  const late = setTimeout(() => { if (mine === trip && !d.open) d.showModal() }, 250)
+  try {
+    const game = await loadRun(), t = await ticket()
+    if (mine !== trip) return
+    closeAll()
+    show('toast', false)
+    begin(game, t)
+  } catch (e) {
+    if (mine !== trip) return
+    console.error(e)
+    if (scene() !== 'start') goHome()
+    $('loading-wait').replaceChildren(sorry(e, again))
+    if (!d.open) d.showModal()
+  } finally {
+    clearTimeout(late)
+  }
+}
+const cancelTrip = () => { trip++; $<HTMLDialogElement>('loading').close() }
 
 let paused = false
 const held = new Set<string>()
 
 const hub = new Hub(showPrompt, enter)
+const chatter = new Chatter(showBalloon)
+
+/** Winston's comic book balloon. */
+function showBalloon(r?: Remark) {
+  const el = $('balloon')
+  el.hidden = true
+  if (!r) return
+  el.dataset.kind = r.kind
+  el.firstElementChild!.textContent = r.text
+  void el.offsetWidth // restart the pop animation
+  el.hidden = false
+  if (r.kind === 'bark') sfx.bark()
+}
+
+/** On the start screen and in the garden. Quiet while a dialog is open. */
+function chat(dt: number, near?: Place) {
+  if (!document.querySelector('dialog[open]')) chatter.update(dt, near?.id)
+  placeBalloon()
+}
+
+/** Keeps the balloon by his head and on the screen, with its tail pointing at him. */
+function placeBalloon() {
+  const el = $('balloon')
+  if (el.hidden || !run) return
+  const { x, y } = (scene() === 'hub' ? run.garden : run).head(), w = el.offsetWidth, h = el.offsetHeight
+  const left = Math.max(12, Math.min(innerWidth - w - 12, x - w / 2)), top = Math.max(12, y - h - 26)
+  el.style.transform = `translate(${left}px, ${top}px)`
+  el.style.setProperty('--tail', `${Math.max(34, Math.min(w - 34, x - left))}px`)
+}
 
 function show(id: string, on: boolean) { $(id).hidden = !on }
 
@@ -55,27 +132,24 @@ function enter(p: Place) {
   if (p.id === 'run') void startRun()
   else if (p.id === 'wardrobe') { goHome(); openWardrobe() }
   else if (p.id === 'ball') openBall()
+  else if (p.id === 'bowl') $<HTMLDialogElement>('g-bowl').showModal()
   else if (p.id !== 'shelf') void startGame(p.id)
 }
 
-/** The garden games. Downloaded the first time one is played. */
+/** The garden games. */
 let arcade: Arcade | undefined
 async function startGame(id: GameId, level?: number) {
-  try {
-    const [{ Arcade }] = await Promise.all([import('./games/play'), loadRun()])
-    const ticket = await Arcade.ticket(id, level, 1000)
-    closeAll()
-    show('toast', false)
+  await go(PLACES.find((p) => p.id === id)!.name, () => void startGame(id, level), async () => {
+    // Already here: it arrives with the 3D engine.
+    const { Arcade } = await import('./games/play')
+    return { Arcade, ticket: await Arcade.ticket(id, level, 1000) }
+  }, (_, { Arcade, ticket }) => {
     arcade ??= new Arcade({ canvas: $<HTMLCanvasElement>('gl'), calm, say, home: goHome, garden: () => void goGarden() })
     document.body.dataset.scene = 'game'
     arcade.start(id, level, ticket)
     sfx.bark()
     ;(document.activeElement as HTMLElement | null)?.blur()
-  } catch (e) {
-    console.error(e)
-    goHome()
-    say('The game didn’t load. Check your connection, or try another browser.', true)
-  }
+  })
 }
 
 /** Big Ball has levels to practise, and a cup run that counts. */
@@ -89,18 +163,10 @@ function openBall() {
   $<HTMLDialogElement>('g-ball').showModal()
 }
 
-/** Every game in one list, for anyone in a hurry. */
+/** Every game on one screen, for anyone in a hurry. */
 function openGames() {
-  $('g-list').replaceChildren(...PLACES.filter((p) => p.action && p.id !== 'wardrobe').map((p) => {
-    const b = document.createElement('button'), name = document.createElement('strong'), blurb = document.createElement('span'), best = p.id === 'run' ? save.best : save.bests[p.id]
-    name.textContent = p.name
-    blurb.textContent = best ? (p.id === 'ball' ? `${best} stars` : `Best ${best.toLocaleString()}`) : p.blurb
-    b.append(name, blurb)
-    b.onclick = () => { $<HTMLDialogElement>('g-games').close(); enter(p) }
-    return b
-  }))
   show('g-offline', saved)
-  $<HTMLDialogElement>('g-games').showModal()
+  openPicker(enter, calm || slow(), loadRun())
 }
 
 function refresh() {
@@ -115,11 +181,7 @@ const setup = () => (save.best === 0 ? 1 : 0)
 
 /** `wait` gives the leaderboard a moment, in ms, to send a seed. Run again never waits. */
 async function startRun(wait = 1000) {
-  $('start-play').textContent = 'Loading…'
-  try {
-    const [game, ticket] = await Promise.all([loadRun(), take(longDogRun.id, setup(), wait)])
-    closeAll()
-    show('toast', false)
+  await go('Long Dog Run', () => void startRun(), () => take(longDogRun.id, setup(), wait), (game, ticket) => {
     game.resize()
     game.start(ticket)
     // Ready for the next run, which won't have the lesson.
@@ -127,13 +189,7 @@ async function startRun(wait = 1000) {
     document.body.dataset.scene = 'run'
     sfx.bark()
     ;(document.activeElement as HTMLElement | null)?.blur()
-  } catch (e) {
-    console.error(e)
-    goHome()
-    say('The game didn’t load. Check your connection, or try another browser.', true)
-  } finally {
-    $('start-play').textContent = 'Play'
-  }
+  })
 }
 
 let toastTimer = 0
@@ -156,29 +212,26 @@ function closeAll() {
 }
 
 function goHome() {
+  trip++
   closeAll()
   arcade?.stop()
   show('toast', false)
   run?.goHome()
   run?.resize()
+  chatter.reset()
   document.body.dataset.scene = 'start'
   refresh()
 }
 
 async function goGarden() {
-  try {
-    const { garden } = await loadRun()
-    closeAll()
+  await go('The garden', () => void goGarden(), async () => {}, ({ garden }) => {
     arcade?.stop()
-    show('toast', false)
     garden.shelve(save.finds)
     garden.open()
+    chatter.reset()
     document.body.dataset.scene = 'hub'
     refresh()
-  } catch (e) {
-    console.error(e)
-    say('The garden didn’t load. Check your connection, or try another browser.', true)
-  }
+  })
 }
 
 let last: Result | undefined
@@ -270,6 +323,10 @@ async function share() {
 
 $('prompt-go').onclick = () => hub.near && enter(hub.near)
 $('start-play').onclick = openGames
+$('loading-cancel').onclick = cancelTrip
+$('loading').addEventListener('cancel', cancelTrip)
+for (const b of document.querySelectorAll<HTMLElement>('#g-bowl [data-players]')) b.onclick = () => void startGame('bowl', Number(b.dataset.players))
+$('g-bowl-close').onclick = () => $<HTMLDialogElement>('g-bowl').close()
 $('g-ball-close').onclick = () => $<HTMLDialogElement>('g-ball').close()
 $('g-close').onclick = () => $<HTMLDialogElement>('g-games').close()
 $('start-garden').onclick = () => void goGarden()
@@ -347,9 +404,11 @@ function frame(now: number) {
     const down = (...k: string[]) => (k.some((c) => held.has(c)) ? 1 : 0)
     hub.update(dt, down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA'))
     run.garden.draw(hub, save.best, dt)
+    chat(dt, hub.near)
   } else if (run) {
     if (!paused) run.update(dt)
     run.draw(paused ? 0 : dt)
+    if (scene() === 'start') chat(dt)
     if (scene() === 'run') {
       const { sim } = run
       $('hud-score').textContent = Math.floor(sim.score).toLocaleString()
@@ -363,11 +422,15 @@ function frame(now: number) {
 
 refresh()
 requestAnimationFrame(frame)
+void loadRun().catch(() => {})
 prepare(longDogRun.id, setup())
-keepOffline()
 void catchUp()
-addEventListener('online', () => void catchUp())
-// Text painted on 3D signs can't trigger a font load by itself.
-void document.fonts.load('20px "Bagel Fat One"').finally(() => loadRun().catch(() => {}))
+addEventListener('online', () => { void catchUp(); if (!run) loadRun().catch(() => {}) })
 
-if (import.meta.env.DEV) Object.assign(window, { dev: { save, hub, startRun, startGame, get run() { return run } } })
+// The menu shows before this script arrives, so it may have been tapped already.
+const page = window as { early?: string | null }
+const early = page.early
+page.early = null
+if (early) { $(early).classList.remove('waiting'); $(early).click() }
+
+if (import.meta.env.DEV) Object.assign(window, { dev: { save, hub, chatter, showBalloon, startRun, startGame, get run() { return run } } })

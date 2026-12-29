@@ -9,7 +9,9 @@
     "test": "node --test test/*.test.ts",
     "test:browser": "node test/browser/leaderboard.ts",
     "test:offline": "node test/browser/offline.ts",
-    "preview": "vite preview"
+    "test:slow": "node test/browser/slow.ts",
+    "preview": "vite preview",
+    "previews": "node scripts/previews.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",

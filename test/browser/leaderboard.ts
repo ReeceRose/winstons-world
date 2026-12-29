@@ -37,7 +37,7 @@ async function visit(browser: Browser, width: number, height: number, api?: Hand
 }
 const shot = async (page: Page, name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }) }
 
-const pickRun = async (page: Page) => { await page.click('#start-play'); await page.click('#g-list button:has(strong:text-is("Long Dog Run"))') }
+const pickRun = async (page: Page) => { await page.click('#start-play'); await page.click('#g-cards button:has(strong:text-is("Long Dog Run"))') }
 /** Presses a few keys, then lets him crash. */
 async function crash(page: Page) {
   for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowUp']) {
@@ -119,6 +119,8 @@ async function flow(engine: string, browser: Browser, w: number, h: number) {
   await later.page.click('#player .primary')
   await later.page.waitForFunction(() => document.querySelector('#start-who')?.textContent === 'Playing as Tony')
   await shot(later.page, `${name}-6-named`)
+  const bestHere = () => later.page.evaluate(() => JSON.parse(localStorage.getItem('winstons-world')!).best as number)
+  assert.equal(await bestHere(), Number(best!.replace(/\D/g, '')), `${name}: best came along`)
   await later.page.click('#start-boards')
   await later.page.waitForSelector('#board .you')
   assert.equal(await later.page.locator('#board .you td').last().textContent(), best, `${name}: same row`)

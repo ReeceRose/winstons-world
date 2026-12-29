@@ -7,10 +7,13 @@ import { FOUND, gull, pup } from './things'
 
 const pups = [pup('#f0ddbb', '#c98b52'), pup('#4a4650', '#f1ece2'), pup('#c98b52', '#8a5636')]
 export const launcher = bake([{ g: tube(0.05, 0.06, 1.5, 10), c: '#ef7d22', r: [0.5, 0, 0], p: [0, -0.75, 0.42] }, { g: new THREE.TorusGeometry(0.24, 0.05, 8, 20, 4), c: '#ef7d22', r: [0, 1.57, 0.6], p: [0, 0.05, 0] } as Part])
+/** Centred, so that it rolls on the spot. */
+const tennis = FOUND.tennis.clone().translate(0, -0.24, 0)
+const SIZE = 1.25
 const SPAN = 96
 
 export class FetchStage extends Stage<FetchRules> {
-  private ball = solid(FOUND.tennis)
+  private ball = solid(tennis)
   private stick = solid(launcher)
   private target = decal(new THREE.RingGeometry(0.62, 0.8, 40).rotateX(-Math.PI / 2), '#fff4dc', 0.9)
   private shade = decal(disc(0.22), '#3f5a2e', 0.5)
@@ -19,6 +22,7 @@ export class FetchStage extends Stage<FetchRules> {
   private props: { o: THREE.Object3D; z: number }[] = []
   private lawn: THREE.Mesh
   private camZ = 0
+  private high = 0
 
   constructor(o: StageOptions<FetchRules>) {
     super(o, { ...AUTUMN, near: 30, far: 95 })
@@ -34,7 +38,7 @@ export class FetchStage extends Stage<FetchRules> {
         if ((i + s) % 3 === 0) prop(heaps[0], s * 4.7, i * 8 + 3, i, 0.8)
       }
     }
-    this.ball.scale.setScalar(1.25)
+    this.ball.scale.setScalar(SIZE)
     this.wings = gull.wings.map((w) => solid(w))
     this.bird.add(solid(gull.body), ...this.wings)
     this.scene.add(this.ball, this.stick, this.target, this.shade, this.bird)
@@ -48,7 +52,7 @@ export class FetchStage extends Stage<FetchRules> {
     dog.group.rotation.y = r.phase === 'caught' ? 0 : -r.side * 0.035
     const pace = Math.min(1, r.v / 9)
     this.pose({ len: 1.6, phase: r.gait, run: pace * 0.95, side: r.side * 0.5, pose: r.phase === 'aim' ? 0.5 : 0, glance: -1 })
-    this.ball.position.set(b.x, b.y - 0.28, -b.z)
+    this.ball.position.set(b.x, Math.max(b.y, 0.24 * SIZE), -b.z)
     if (r.phase === 'chase') this.ball.rotation.x -= dt * b.vz * 0.8
     this.stick.visible = r.phase === 'aim'
     this.stick.position.set(b.x, b.y, -b.z)
@@ -67,8 +71,11 @@ export class FetchStage extends Stage<FetchRules> {
     this.camZ += (r.z - this.camZ) * (1 - Math.exp(-dt * 7))
     const tall = camera.aspect < 1
     // Lean back to keep a high ball in view.
-    camera.position.set(r.x * 0.5, tall ? 5.2 : 4, -this.camZ + (tall ? 7 : 6.4))
-    camera.lookAt(r.x * 0.5, 0.9, -this.camZ - 6)
+    const up = r.phase === 'chase' ? Math.max(0, b.y - 1.5) : 0
+    this.high += (up - this.high) * (1 - Math.exp(-dt * 5))
+    const h = this.high
+    camera.position.set(r.x * 0.5, (tall ? 5.2 : 4) + h * 0.2, -this.camZ + (tall ? 8 : 7.6) + h * 0.6)
+    camera.lookAt(r.x * 0.5, 0.9 + h * 0.4, -this.camZ - 6)
     this.lawn.position.z = -this.camZ - 40
     for (const p of this.props) { while (p.z < this.camZ - 14) p.z += SPAN; p.o.position.z = -p.z }
     this.shine(0, -this.camZ - 5)

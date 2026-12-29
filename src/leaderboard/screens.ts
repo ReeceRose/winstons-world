@@ -1,6 +1,7 @@
 import { save } from '../save'
 import { become, catchUp, keep, outdated, readBoards, Refused, rename, send, waiting, type Boards, type Entry, type Row } from './client'
 import { listing, LISTINGS } from './games'
+import { loader } from '../loader'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
@@ -34,8 +35,10 @@ function whoForm(button: string, done: (name: string, email: string) => Promise<
     e.preventDefault()
     if (go.disabled) return
     go.disabled = true
+    go.textContent = 'Saving…'
     try { await done(name.value, email.value) } catch (e) { complain(why(e)) }
     go.disabled = false
+    go.textContent = button
   }
   return { form, complain }
 }
@@ -53,7 +56,7 @@ export function showRank(el: HTMLElement, game: string, entry?: Entry) {
   const say = (text: string, ...more: Node[]) => fill(make('p', {}, text, ' ', ...more))
 
   async function submit() {
-    say('Checking your score…')
+    fill(loader('Checking your score…'))
     try {
       const { today } = await send(game)
       fill(make('p', { className: 'rank', textContent: `You’re #${today} today` }),
@@ -67,7 +70,15 @@ export function showRank(el: HTMLElement, game: string, entry?: Entry) {
     }
   }
   function ask() {
-    const who = whoForm('Save', async (name, email) => { await become(name, email); greet(); await submit() })
+    const who = whoForm('Save', async (name, email) => {
+      // With no connection the score still waits here under this name.
+      try { await (email ? rename : become)(name, email) } catch (e) {
+        if (!['offline', 'slow-down'].includes((e as Refused).code)) throw e
+        await become(name, email)
+      }
+      greet()
+      await submit()
+    })
     fill(who.form)
     return who
   }
@@ -95,6 +106,8 @@ function draw() {
   $('board-today').ariaPressed = String(period === 'today')
   $('board-all').ariaPressed = String(period === 'all')
   $('board-who').textContent = save.name ? 'Change name' : 'Add your name'
+  // Hidden, not removed, so nothing jumps.
+  $('board-reset').style.visibility = period === 'today' ? '' : 'hidden'
   picker.value = game
   if (!boards) return
   const rows = boards[period]
@@ -107,7 +120,7 @@ async function load() {
   const mine = ++asked, list = $('board-list')
   boards = undefined
   draw()
-  list.replaceChildren(make('p', { textContent: 'Loading…' }))
+  list.replaceChildren(loader('Fetching the scores…'))
   try {
     const got = await readBoards(game)
     if (mine !== asked) return
@@ -142,7 +155,7 @@ $('start-who').onclick = $('board-who').onclick = () => {
     dialog.close()
     if (board.open) void load()
     // Runs from before they had a name can go now.
-    void catchUp()
+    void catchUp().then((saved) => { if (saved && board.open) void load() })
   }).form)
   dialog.showModal()
 }

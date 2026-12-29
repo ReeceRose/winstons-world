@@ -27,6 +27,15 @@ export function monkeyRun(id: GameId, seed: number, seconds: number) {
       else if (id === 'badger') { const h = g.pops.find((p: any) => !p.out && p.kind !== 'hedgehog'); if (h && p < 0.3) { const at = [-2.4, 0, 2.4]; rec.input(...inputs.touch(id, 'press', touch(at[h.hole % 3], -3.6 + Math.floor(h.hole / 3) * 2.4, 0, 0))) } }
       else if (id === 'pool' && g.toys.some((t: any) => !t.hit && Math.abs(t.at - g.t) < 0.06)) { rec.input(...inputs.act(true)); rec.input(...inputs.act(false)) }
       if (id === 'fetch' && g.phase === 'aim') { rec.input(...inputs.touch(id, 'press', touch(0, 0, 0, -0.5))); for (let k = 0; k < 12; k++) rec.step(); rec.input(...inputs.touch(id, 'release', touch(0, 0, paw() * 0.2 - 0.1, 0.1 + paw() * 0.4))); finger = false; continue }
+      if (id === 'bowl') {
+        if (g.phase === 'slide' && p < 0.02) { rec.input(...inputs.act(true)); rec.input(...inputs.act(false)) }
+        if (g.phase !== 'aim') { rec.step(); continue }
+        const sx = paw() * 0.6 - 0.3, off = paw() * 0.3 - 0.15
+        rec.input(...inputs.touch(id, 'press', touch(0, 0, 0, -0.6)))
+        for (const [x, y] of [[sx, -0.6], [sx + paw() * 0.1, -0.4], [sx + off, -0.1]]) { rec.input(...inputs.touch(id, 'drag', touch(0, 0, x, y))); for (let k = 0; k < 7; k++) rec.step() }
+        rec.input(...inputs.touch(id, 'release', touch(0, 0, sx + off, paw() * 0.4)))
+        continue
+      }
       if (id === 'leaf') { if (p < 0.12) { finger = !finger; rec.input(...inputs.act(finger)) } }
       else if (id !== 'badger' && id !== 'pool') {
         if (!finger) { rec.input(...inputs.touch(id, 'press', aim ?? any)); finger = true }

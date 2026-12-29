@@ -128,6 +128,8 @@ class ThreeView implements RunView {
     for (const [o, m] of this.meshes) if (!live.has(o)) { this.world.remove(m); this.meshes.delete(o) }
   }
 
+  head() { return this.hero.crown(this.camera) }
+
   draw(sim: Sim, dt: number, home: boolean) {
     adapt(dt)
     this.clock += dt

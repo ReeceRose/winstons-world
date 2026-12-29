@@ -8,6 +8,7 @@ export interface Place { id: PlaceId; x: number; name: string; blurb: string; ac
 /** The lawn turns to sand here. */
 export const SAND = 43
 export const PLACES: Place[] = [
+  { id: 'bowl', x: -11.1, name: 'Sausage Bowling', blurb: 'He is the ball. Up to four can play.', action: 'Play' },
   { id: 'park', x: -6.4, name: 'Long Dog Park', blurb: 'Ten long dogs. Outgrow them all.', action: 'Play' },
   { id: 'shelf', x: -1.6, name: 'Treasure shelf', blurb: 'Everything he has dug up at the beach.' },
   { id: 'wardrobe', x: 3.3, name: 'Winston’s kennel', blurb: 'Swap treats for outfits.', action: 'Open wardrobe' },
@@ -22,7 +23,7 @@ export const PLACES: Place[] = [
   { id: 'beach', x: 46.4, name: 'Beach Day', blurb: 'Dig up treasure before the tide comes in.', action: 'Play' },
   { id: 'surf', x: 51.2, name: 'Surf Sausage', blurb: 'Longer dogs balance better.', action: 'Play' },
 ]
-const START = -7.6, END = 53, WALK = 4
+const START = -12.3, END = 53, WALK = 4
 
 /** Everything the garden needs from a renderer. */
 export interface GardenView {
@@ -30,6 +31,8 @@ export interface GardenView {
   draw(hub: Hub, best: number, dt: number): void
   /** Turns a tap into metres along the path. */
   pick(clientX: number, clientY: number): number
+  /** The top of Winston's head, in screen pixels. */
+  head(): { x: number; y: number }
   dress(worn: Outfit): void
   /** Treasures to put on the shelf. */
   shelve(finds: string[]): void

@@ -6,6 +6,10 @@ The star. A long-haired dachshund, chocolate and tan.
 
 Winston, Winstony, Tony, Tones, Ton.
 
+## His family
+
+His Mom is Katie and his Dad is Reece. He talks about them on the start screen and in the garden: his lines are in `src/chatter.ts`.
+
 ## The logo
 
 `public/logo.svg` is Winston from the side, with "Winston's" riding on his back and "World" along his body. Keep it flat, with no outlines or shading. `public/icon.svg` is the same head for app icons.

@@ -6,6 +6,9 @@ A TypeScript site built by Vite, plus four small Vercel Functions for the leader
 | --- | --- |
 | `src/main.ts` | Screens, dialogs, keyboard and swipe input |
 | `src/hub.ts` | The garden's rules: where Winston is and what he is next to |
+| `src/chatter.ts` | What Winston says on the start screen and in the garden, and when |
+| `src/picker.ts`, `src/previews/` | The game picker, and the clips it plays |
+| `src/loader.ts` | The loading picture, and downloading the 3D engine |
 | `src/save.ts`, `src/audio.ts` | Saved progress and outfits, and synthesised sounds and music |
 | `src/long-dog-run/sim.ts` | The rules. No drawing, sound, storage or browser code |
 | `src/long-dog-run/view.ts` | What the game needs from a renderer |
@@ -16,6 +19,7 @@ A TypeScript site built by Vite, plus four small Vercel Functions for the leader
 | `src/games/play.ts` | Joins a garden game's rules, scene, input, sound and dialogs |
 | `src/leaderboard/` | Recording and replaying runs, the list of ranked games, and the leaderboard screens |
 | `api/`, `server/` | The [leaderboard](LEADERBOARD.md)'s server and tables |
+| `scripts/` | Films the clips for the game picker |
 | `test/` | Tests that play the game without a browser |
 
 ## How a frame works
@@ -25,6 +29,16 @@ A TypeScript site built by Vite, plus four small Vercel Functions for the leader
 ## The start screen
 
 The start screen is the game itself. One `LongDogRun` lives for the whole visit: at home Winston poses, Play gives it fresh rules, and the camera swings round behind him. Outfits are changed on the same dog.
+
+## Loading on a poor signal
+
+- The build puts the styles inside `index.html`, so the logo, menu and loader show after one small download. A tap on the menu before the main script arrives is remembered.
+- `loader.ts` downloads the 3D engine with progress, and tries again when it stalls or drops. Every game shares that one download.
+- `go()` in `main.ts` opens every game and the garden. It shows the loading screen if there is anything to wait for, with Cancel, and Try again after a failure.
+- Use `loader()` and `trouble()` for anything new that waits, so loading looks the same everywhere.
+- `vercel.json` lets browsers keep built files for good. Their names change when they do.
+
+`npm run test:slow` checks all of this on the built site.
 
 ## Two Winstons
 
@@ -57,3 +71,4 @@ The rules, input, sound, saving and tests stay as they are. The 3D models are bu
 2. Write its scene in `src/games/three/`, extending `Stage`, and add it to `index.ts` there.
 3. Add an entry to `PLACES` in `src/hub.ts`, and something to look at in `three/garden.ts`.
 4. Test the rules in `test/garden-games.test.ts`. A bot that plays many seeded runs is a good way to prove a course is fair.
+5. Teach a bot to play it in `scripts/bots.ts`, add it to the list in `scripts/previews.ts`, then run `npm run previews` with its ID to film its card. Film again after changing how a game looks.

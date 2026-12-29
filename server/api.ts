@@ -198,14 +198,29 @@ export function createApi({ query, secret }: Options) {
     await limitAddress(request, 'name')
     const sent = await body(request)
     const idHash = player(sent.player), name = goodName(sent.name)
-    // Adding an email changes the player's ID, so bring their row along unless that email has one.
+    // Adding an email changes the player's ID, so bring their row along.
     if (sent.previous !== undefined) {
       await query(
         `update players set id_hash = decode($1, 'hex') where id_hash = decode($2, 'hex')
          and not exists (select 1 from players where id_hash = decode($1, 'hex'))`, [idHash, player(sent.previous)])
+      // That email already has a row, so join the two and keep the better score on each board.
+      await query(
+        `with old as (select id from players where id_hash = decode($2, 'hex') and $1::text <> $2::text),
+         kept as (select id from players where id_hash = decode($1, 'hex')),
+         moved as (
+           insert into bests (game, period, player_id, score, detail, achieved_at)
+           select b.game, b.period, kept.id, b.score, b.detail, b.achieved_at from bests b join old on b.player_id = old.id cross join kept
+           on conflict (game, period, player_id) do update
+             set score = excluded.score, detail = excluded.detail, achieved_at = excluded.achieved_at
+             where excluded.score > bests.score
+         ) delete from players using old, kept where players.id = old.id`, [idHash, player(sent.previous)])
     }
     await query(`update players set name = $2 where id_hash = decode($1, 'hex')`, [idHash, name])
-    return json({ name })
+    // So a new device can show the scores this player already has.
+    const bests = await query(
+      `select b.game, b.score, b.detail from bests b join players p on p.id = b.player_id
+       where p.id_hash = decode($1, 'hex') and b.period = 'all' order by b.game`, [idHash])
+    return json({ name, bests })
   }
 
   const routes: Record<string, (request: Request) => Promise<Response>> = {

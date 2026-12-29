@@ -25,19 +25,25 @@ await page.goto(site)
 await stash
 await page.evaluate(() => navigator.serviceWorker.ready)
 await page.waitForFunction(() => navigator.serviceWorker.controller)
+// The previews are saved last, one at a time.
+const clips = () => page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (n) => (await caches.open(n)).keys()))).flat().filter((r) => r.url.endsWith('.mp4')).length)
+for (let n = 0; (await clips()) < 12; n++) { assert.ok(n < 100, 'The previews were never saved'); await page.waitForTimeout(100) }
 await context.setOffline(true)
 await page.reload()
 await page.waitForSelector('body.ready', { timeout: 15_000 }).catch((e) => { console.log(problems); throw e })
 console.log('✔ opens with no connection')
 
-const open = async (name: string) => { await page.click('#start-play'); await page.click(`#g-list button:has(strong:text-is("${name}"))`) }
+const open = async (name: string) => { await page.click('#start-play'); await page.click(`#g-cards button:has(strong:text-is("${name}"))`) }
 await page.click('#start-play'); await page.waitForSelector('#g-offline:not([hidden])'); await shot('offline-games')
-const names = await page.locator('#g-list strong').allTextContents()
-assert.equal(names.length, 11)
+const names = await page.locator('#g-cards strong').allTextContents()
+assert.equal(names.length, 12)
+await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('#g-cards img')].every((i) => i.naturalWidth) && document.querySelector('#g-cards video.on'))
+console.log('✔ previews show and move with no connection')
 await page.click('#g-close')
 for (const name of names.filter((n) => n !== 'Long Dog Run')) {
   await open(name)
   if (name === 'Big Ball') await page.click('#g-cup')
+  if (name === 'Sausage Bowling') await page.click('#g-bowl [data-players="0"]')
   await page.waitForFunction(() => document.body.dataset.scene === 'game' && document.querySelector('#g-hud b')!.textContent)
   await page.waitForTimeout(250)
   await page.keyboard.press('Escape')

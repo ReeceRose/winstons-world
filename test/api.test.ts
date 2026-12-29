@@ -137,6 +137,31 @@ test('names can change, and adding an email brings the score along', async () =>
   assert.deepEqual(all.map((x: any) => [x.name, x.score, x.you]), [['Tony', r.score, true]])
 })
 
+test('signing in with an email that has scores joins the two players', async () => {
+  const [low, high] = (await Promise.all([play(200), play(600)])).sort((a, b) => a.score - b.score)
+  assert.ok(low.score < high.score)
+  for (const [mine, theirs] of [[high, low], [low, high]]) {
+    await sql('truncate players, bests')
+    await sql('update runs set used_at = null')
+    await send(mine, 1)
+    await send(theirs, 2)
+    // Only this device has played this one.
+    await sql(`insert into bests (game, period, player_id, score, detail) select 'sausage-snake', 'all', id, 120, 40 from players where id_hash = sha256(convert_to($1, 'utf8'))`, [ID(1)])
+    const { body } = await call('PUT', 'name', { player: ID(2), previous: ID(1), name: 'Dad' })
+    assert.deepEqual(body.bests, [{ game: longDogRun.id, score: high.score, detail: high.longest }, { game: 'sausage-snake', score: 120, detail: 40 }])
+    const boards = (await call('GET', BOARDS, undefined, { 'x-player': ID(2) })).body
+    for (const rows of [boards.today, boards.all]) assert.deepEqual(rows.map((x: any) => [x.name, x.score, x.you]), [['Dad', high.score, true]])
+    assert.equal((await sql('select 1 from players')).length, 1)
+  }
+})
+
+test('naming the same player as the previous one loses nothing', async () => {
+  const r = await play()
+  await send(r)
+  const { body } = await call('PUT', 'name', { player: ID(1), previous: ID(1), name: 'Tony' })
+  assert.equal(body.bests[0].score, r.score)
+})
+
 test('player IDs and addresses are never stored or returned', async () => {
   const r = await play()
   const ip = '203.0.113.9'

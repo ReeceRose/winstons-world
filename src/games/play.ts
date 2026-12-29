@@ -7,7 +7,7 @@ import { showRank } from '../leaderboard/screens'
 import { CUP } from './ball'
 import type { GameId } from './list'
 import { GardenRun, inputs, RANKED, startLevel, type Input } from './ranked'
-import type { GameEvent, Rules, Touch } from './rules'
+import type { GameEvent, Rules, SheetBox, Touch } from './rules'
 import { createStage } from './three'
 import type { Stage } from './three/stage'
 
@@ -35,6 +35,7 @@ export class Arcade {
   private lastTouch = ''
   private sinceDrag = 0
   private axis = '0,0'
+  private sheet?: SheetBox[]
 
   constructor(private o: ArcadeOptions) {
     const { canvas } = o
@@ -69,7 +70,7 @@ export class Arcade {
 
   private get playing() { return !!this.rules && !this.paused && !this.rules.finished }
 
-  /** Only these runs go on the leaderboard: for Big Ball, the cup. */
+  /** Only these runs go on the leaderboard: for Big Ball, the cup, and for Sausage Bowling, a game alone. */
   static ranked(id: GameId, level = startLevel(id)) { return level === startLevel(id) }
 
   static ticket(id: GameId, level?: number, wait = 0) {
@@ -130,11 +131,24 @@ export class Arcade {
       this.recording!.step()
     }
     stage.draw(this.paused ? 0 : dt)
+    if (rules.sheet !== this.sheet) this.showSheet(rules.sheet)
     rules.hud().forEach(([value, label], i) => {
       const box = $('g-hud').children[i], [b, s] = [box.children[0], box.children[1]]
       if (b.textContent !== value) b.textContent = value
       if (s.textContent !== label) s.textContent = label
     })
+  }
+
+  /** The score card, for games that have one. */
+  private showSheet(sheet?: SheetBox[]) {
+    this.sheet = sheet
+    $('g-sheet').hidden = !sheet
+    $('g-sheet').replaceChildren(...(sheet ?? []).map(({ top, low, now }) => {
+      const li = document.createElement('li')
+      li.className = now ? 'now' : ''
+      li.append(Object.assign(document.createElement('span'), { textContent: top }), Object.assign(document.createElement('b'), { textContent: low }))
+      return li
+    }))
   }
 
   private touch(e: PointerEvent): Touch {
@@ -186,17 +200,19 @@ export class Arcade {
     const r = this.rules!, end = r.ending(), score = Math.floor(r.score), before = save.bests[this.id] ?? 0
     music.stop()
     save.treats += r.treats
+    // Taking turns, the best score may be someone else's.
+    const shared = this.id === 'bowl' && !Arcade.ranked(this.id, this.level)
     const cup = this.id === 'ball' && this.level === CUP, ranked = Arcade.ranked(this.id, this.level)
     if (this.id === 'ball' && !cup) {
       save.stars[this.level] = Math.max(save.stars[this.level] ?? 0, score)
       save.bests.ball = save.stars.reduce((n, s) => n + (s ?? 0), 0)
-    } else save.bests[cup ? 'cup' : this.id] = Math.max(cup ? save.bests.cup ?? 0 : before, score)
+    } else if (!shared) save.bests[cup ? 'cup' : this.id] = Math.max(cup ? save.bests.cup ?? 0 : before, score)
     persist()
-    const best = save.bests[cup ? 'cup' : this.id], fresh = this.id !== 'ball' && score > before && before > 0
+    const best = save.bests[cup ? 'cup' : this.id], fresh = this.id !== 'ball' && !shared && score > before && before > 0
     $('g-title').textContent = fresh ? 'New best!' : end.title
     $('g-big').textContent = end.big
     $('g-detail').textContent = end.detail
-    $('g-best').textContent = [this.id === 'ball' && !cup ? `${best} stars so far.` : best ? `Best: ${best.toLocaleString()}.` : '', r.treats ? `${r.treats} treat${r.treats === 1 ? '' : 's'} earned.` : ''].join(' ')
+    $('g-best').textContent = [this.id === 'ball' && !cup ? `${best} stars so far.` : best && !shared ? `Best: ${best.toLocaleString()}.` : '', r.treats ? `${r.treats} treat${r.treats === 1 ? '' : 's'} earned.` : ''].join(' ')
     $('g-rank').hidden = !ranked
     if (ranked) {
       const game = RANKED[this.id].id, { ticket, recording } = this

@@ -5,6 +5,7 @@ import { BadgerRules } from '../src/games/badger.ts'
 import { BallRules, LEVELS, BALL } from '../src/games/ball.ts'
 import { ANGLE, BathRules, H, middle, ROOMS, SIGHT, W } from '../src/games/bath.ts'
 import { BeachRules } from '../src/games/beach.ts'
+import { BowlRules, FRAMES, marks, totals } from '../src/games/bowl.ts'
 import { FetchRules } from '../src/games/fetch.ts'
 import { LeafRules } from '../src/games/leaf.ts'
 import { RULES, type GameId } from '../src/games/list.ts'
@@ -106,6 +107,20 @@ test('Fetch: steering under the ball catches it, standing still does not', () =>
   assert.ok(idle < caught / 2, `${idle} caught by accident`)
 })
 
+test('Fetch: any throw can be caught before it bounces', () => {
+  for (const power of [0.15, 0.5, 1]) {
+    let full = 0
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = new FetchRules({ random: seeded(seed) })
+      g.throw(power, 0)
+      g.hazards = []
+      while (g.phase === 'chase') { g.finger = at(0, 0, (g.land?.x ?? g.ball.x) / 4.4 / 1.15); g.update(DT) }
+      if (g.phase === 'caught' && g.bounces === 0) full++
+    }
+    assert.ok(full >= 18, `power ${power}: ${full} of 20`)
+  }
+})
+
 test('Leaf Pile Leap: every pile can be reached', () => {
   for (let seed = 1; seed <= 10; seed++) {
     let leaps = 0
@@ -201,6 +216,64 @@ test('Long Dog Park: rivals grow, crash and come back, and a careful Winston las
   }
   assert.ok(longest > 6 && pops > 8 && far >= 4, `longest ${longest}, ${pops} pops, ${far} of 8 lasted`)
   assert.ok(play(new ParkRules({ random: seeded(1) }), 60, () => {}).finished, 'the fence never stopped him')
+})
+
+test('Sausage Bowling: scores add up by the rules of tenpin', () => {
+  const score = (f: number[][]) => totals(f).at(-1)
+  const nine = (f: number[]) => Array.from({ length: 9 }, () => f)
+  assert.equal(score([...nine([10]), [10, 10, 10]]), 300)
+  assert.equal(score([...nine([9, 0]), [9, 0]]), 90)
+  assert.equal(score([...nine([5, 5]), [5, 5, 5]]), 150)
+  // A well-known example.
+  assert.deepEqual(totals([[1, 4], [4, 5], [6, 4], [5, 5], [10], [0, 1], [7, 3], [6, 4], [10], [2, 8, 6]]), [5, 14, 29, 49, 60, 61, 77, 97, 117, 133])
+  assert.deepEqual([[10], [6, 4], [0, 10], [3, 0], [10, 10, 10], [10, 3, 7], [0, 10, 10]].map(marks), ['X', '6 /', '– /', '3 –', 'X X X', 'X 3 /', '– / X'])
+})
+
+/** Bowls once at these pins, turning side on at `side` metres, and returns how many fell. */
+function bowlAt(seed: number, x: number, curl = 0, side = 99, keep?: number[]) {
+  const g = new BowlRules({ random: seeded(seed) })
+  if (keep) g.pins.forEach((p, i) => { if (!keep.includes(i)) p.down = p.gone = true })
+  g.x = x; g.bowl(0.7, 0, curl)
+  while (g.phase !== 'result') { if (g.phase === 'slide' && g.z > side) g.act(true); g.update(DT) }
+  return g.last
+}
+const rate = (f: (seed: number) => boolean) => Array.from({ length: 50 }, (_, i) => f(i + 1)).filter(Boolean).length / 50
+
+test('Sausage Bowling: strikes take skill, and turning side on is for splits', () => {
+  assert.ok(rate((s) => bowlAt(s, 0) === 10) < 0.1, 'dead centre should leave a split')
+  assert.ok(rate((s) => bowlAt(s, 0.25, 0.7) === 10) > 0.4, 'a curve into the pocket should often strike')
+  for (const side of [11, 12, 12.5, 13]) assert.ok(rate((s) => bowlAt(s, 0.2, 0, side) === 10) < 0.45, `side on at ${side} strikes too often`)
+  // Pins 4 and 6, one each side.
+  assert.ok(rate((s) => bowlAt(s, 0, 0, 99, [3, 5]) === 2) < 0.1)
+  assert.ok(rate((s) => bowlAt(s, 0, 0, 12.5, [3, 5]) === 2) > 0.8)
+  assert.ok(rate((s) => bowlAt(s, 0, 0, 3) === 0) > 0.9, 'turning too soon should stop him short')
+  assert.equal(bowlAt(1, 1.25, 1), 0, 'a big curve from the edge ends in the gutter')
+})
+
+test('Sausage Bowling: only a flick bowls', () => {
+  const g = new BowlRules({ random: seeded(1) }), wait = (n: number) => { for (let i = 0; i < n; i++) g.update(DT) }
+  g.press(at(0, 0, 0, -0.5)); wait(20); g.drag(at(0, 0, 0.3, -0.5)); wait(20); g.release(at(0, 0, 0.3, -0.5))
+  assert.equal(g.phase, 'aim')
+  assert.ok(g.x > 0.4, 'dragging moves him')
+  const x = g.x
+  g.press(at(0, 0, 0, -0.5)); wait(6); g.drag(at(0, 0, 0, -0.2)); wait(6); g.release(at(0, 0, 0, 0.1))
+  assert.deepEqual([g.phase, g.x], ['slide', x])
+})
+
+test('Sausage Bowling: everyone takes turns, and gets ten frames', () => {
+  for (const level of [0, 2, 3, 4]) {
+    const order: number[] = [], g = play(new BowlRules({ random: seeded(4), level }), 1200, (g) => {
+      if (g.phase !== 'aim') return
+      if (order.at(-1) !== g.up || g.frames.length === 1) order.push(g.up)
+      g.bowl(0.5, 0, g.up * 0.3)
+    })
+    const n = Math.max(1, level)
+    assert.ok(g.finished)
+    assert.deepEqual(g.frames.map((f) => f.length), Array(n).fill(FRAMES))
+    if (n > 1) assert.deepEqual(order, Array.from({ length: n * FRAMES }, (_, i) => i % n))
+    assert.equal(g.score, Math.max(...g.frames.map((_, i) => g.total(i))))
+    if (n > 1) assert.match(g.ending().title, /wins!|draw/)
+  }
 })
 
 test('every game ends once, repeats from its seed, and uses no browser code', () => {

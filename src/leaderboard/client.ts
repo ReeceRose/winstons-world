@@ -1,3 +1,6 @@
+import type { GameId } from '../games/list'
+import { RANKED } from '../games/ranked'
+import { longDogRun } from '../long-dog-run/ranked'
 import { persist, save } from '../save'
 import { listing, LISTINGS } from './games'
 
@@ -125,22 +128,48 @@ export async function send(game: string): Promise<Placing> {
     } catch (e) {
       refusal = e as Refused
       if (['offline', 'slow-down', 'name'].includes(refusal.code)) throw refusal
+      // The server has forgotten this seed, so it won't know the others kept here either.
+      if (refusal.code === 'no-run') { seeds = []; void stock() }
       drop(game, (e) => e === entry)
     }
   }
   throw refusal
 }
 
-/** Sends runs that were played with no signal. Quiet if it can't. */
+/** Sends runs that were played with no signal. Quiet if it can't. True if any were saved. */
 export async function catchUp() {
+  let saved = false
   void stock()
-  if (!save.name || !save.player) return
+  if (!save.name || !save.player) return saved
   for (const game of [...unsent.keys()]) {
-    try { await send(game) } catch (e) { if (['offline', 'slow-down', 'name'].includes((e as Refused).code)) return }
+    try { await send(game); saved = true } catch (e) { if (['offline', 'slow-down', 'name'].includes((e as Refused).code)) return saved }
   }
+  return saved
 }
 
-export const readBoards = (game: string) => ask<Boards>('GET', `boards?game=${encodeURIComponent(game)}`, undefined, save.player)
+interface Best { game: string; score: number; detail: number }
+/** Brings this device's bests up to the player's scores from other devices. Never lowers one. */
+function learn(bests: Best[]) {
+  for (const { game, score, detail } of bests) {
+    if (game === longDogRun.id) {
+      save.best = Math.max(save.best, score)
+      save.longest = Math.max(save.longest, detail)
+      continue
+    }
+    const id = (Object.keys(RANKED) as GameId[]).find((id) => RANKED[id].id === game)
+    // Big Ball is ranked on its cup. Its own best counts stars.
+    const key = id === 'ball' ? 'cup' : id
+    if (key) save.bests[key] = Math.max(save.bests[key] ?? 0, score)
+  }
+  persist()
+}
+
+export async function readBoards(game: string) {
+  const { player } = save
+  const boards = await ask<Boards>('GET', `boards?game=${encodeURIComponent(game)}`, undefined, player)
+  if (player === save.player) learn(boards.all.filter((r) => r.you).map((r) => ({ ...r, game })))
+  return boards
+}
 
 // The player
 
@@ -155,16 +184,23 @@ async function idFor(email: string) {
 /** Remembers who is playing on this device. Without an email, the ID they already have is kept. */
 export async function become(name: string, email: string) {
   save.player = email ? await idFor(email) : save.player || hex(crypto.getRandomValues(new Uint8Array(32)))
+  if (email) save.signedIn = true
   save.name = name.trim()
   persist()
 }
 
-/** Changes the name on the board, and moves any scores over if an email was added. */
+/**
+ * Changes the name on the board. Adding an email moves this device's scores to
+ * it and fetches the ones it has. Going from one email to another moves nothing:
+ * that may be someone else in the family.
+ */
 export async function rename(name: string, email: string) {
   const player = email ? await idFor(email) : save.player
+  let bests: Best[] = []
   if (player) {
-    const previous = save.player && save.player !== player ? save.player : undefined
-    await ask('PUT', 'name', { player, name, previous })
+    const previous = save.player && save.player !== player && !save.signedIn ? save.player : undefined
+    bests = (await ask<{ bests?: Best[] }>('PUT', 'name', { player, name, previous })).bests ?? []
   }
   await become(name, email)
+  learn(bests)
 }
