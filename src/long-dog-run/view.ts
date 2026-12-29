@@ -6,8 +6,13 @@ import type { Sim, SimEvent } from './sim'
  * which 3D library is in use, so a replacement only has to provide this.
  */
 export interface RunView {
-  /** Called once per frame, after the rules have moved on by dt seconds (0 when paused). */
-  draw(sim: Sim, dt: number): void
+  /**
+   * Called once per frame, after the rules have moved on by dt seconds (0 when paused).
+   * With home set, Winston stands and poses for the start screen.
+   */
+  draw(sim: Sim, dt: number, home: boolean): void
+  /** Change what he is wearing. */
+  dress(worn: Outfit): void
   /** For one-off effects such as splashes. */
   react(event: SimEvent, sim: Sim): void
   resize(): void

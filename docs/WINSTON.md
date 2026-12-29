@@ -6,11 +6,15 @@ The star. A long-haired dachshund, chocolate and tan.
 
 Winston, Winstony, Tony, Tones, Ton.
 
+## The logo
+
+`public/logo.svg` is Winston from the side, with "Winston's" riding on his back and "World" along his body. Keep it flat, with no outlines or shading. `public/icon.svg` is the same head for app icons.
+
 ## Drawing him
 
 Check new artwork against this list, most important first.
 
-1. **The mohawk.** A small, wispy tuft of longer hair on his crown. Brown at the root, sandy at the tips, uneven, and flopping to one side. It stands about a quarter of the height of his face. Always visible, never a crown of spikes.
+1. **The mohawk.** A small, wispy tuft of longer hair on his crown. Brown at the root, sandy at the tips, uneven, and flopping to one side. It is subtle: a few soft wisps, no taller than his ear is wide. If it is the first thing you notice, it is too big.
 2. **Ears.** Very long and wavy, reaching below his chin, dark at the top and lighter at the ends.
 3. **Face.** Tan eyebrow dots, tan cheeks and muzzle sides, a dark stripe down the nose, a white chin.
 4. **Eyes and nose.** Amber eyes and a brown nose, never black.

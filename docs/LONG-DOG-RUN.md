@@ -11,12 +11,13 @@ A three-lane endless runner seen from behind Winston.
 
 ## Rules
 
-- **Sausages** make him longer, up to 10. Each adds 10% to the distance score, but slows lane changes.
+- **Sausages** make him longer, up to 10. Each adds 0.2 to the points multiplier, up to ×3, but slows lane changes.
 - **Crashing** costs 3 sausages. Crashing with none ends the run.
 - **Clipping the side of a van** bounces him back and costs 1 sausage. It never ends a run.
 - **Streams** only soak him if his front and back are both over the water, so a long enough Winston walks across.
 - **Vans** can be run along. Ramps lead up to the roofs.
 - **Golden sausages** give five seconds of zoomies: faster, and nothing can stop him.
+- **The orange bandana** saves him from one crash. He wears it until it is used.
 - **Treats** are spent in the wardrobe.
 - The street changes from autumn to dusk to snowy night every 650 m, then starts again.
 - Players without a best score get a short lesson at the start.

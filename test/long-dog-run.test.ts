@@ -48,6 +48,21 @@ test('a long Winston walks across a stream that soaks a short one', () => {
   }
 })
 
+test('the bandana saves him from one crash, and only one', () => {
+  const events: string[] = []
+  const sim = new Sim({ emit: (e) => events.push(e.type) })
+  sim.bandana = true
+  sim.sausages = 0
+  const pot = (z: number) => sim.blocks.push({ kind: 'jump', lane: 0, z, len: 0.6, ramp: false, v: 0, look: 0 })
+  pot(10)
+  while (sim.d < 14) sim.update(DT)
+  assert.deepEqual([sim.over, sim.bandana, events.includes('saved')], [false, false, true])
+  sim.safe = 0
+  pot(sim.d + 6)
+  for (let i = 0; i < 60; i++) sim.update(DT)
+  assert.equal(sim.over, true)
+})
+
 test('the same seed gives the same run', () => {
   assert.equal(play(7, true, 1000).sim.score, play(7, true, 1000).sim.score)
 })

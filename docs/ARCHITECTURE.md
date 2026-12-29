@@ -17,13 +17,21 @@ A static site: TypeScript built by Vite, with no server. Progress is stored in t
 
 `main.ts` passes input to the rules, then calls `update(dt)` and `draw(dt)`. The rules report what happened ("crash", "splash") through one `emit` callback. The renderer reads the rules' fields and never changes them.
 
+## The start screen
+
+The start screen is the game itself. One `LongDogRun` lives for the whole visit: at home Winston poses, Play gives it fresh rules, and the camera swings round behind him. Outfits are changed on the same dog.
+
+## Fur
+
+`three/fur.ts` draws the same surface 10 to 14 times, each copy slightly further out with more cut away, so the leftovers look like strands. Hair length is set per point in `three/dog.ts`. It is the most expensive thing on screen, so lower the number of layers first if phones struggle.
+
 ## Why Three.js
 
 It is the most widely used 3D library on the web and is released often, so help, examples and fixes are easy to find. Checked in December 2026:
 
 - **Babylon.js** and **PlayCanvas** are fuller game engines, with physics and editors this game does not need.
 - **React Three Fiber** is Three.js inside React. It adds a layer without helping a small arcade game.
-- **Three.js's WebGPU renderer** is worth another look if we want realistic fur. The curved road in `three/toon.ts` would need rewriting for it.
+- **Three.js's WebGPU renderer** is worth another look later. The curved road and fur shaders would need rewriting for it.
 
 ## Swapping the 3D library
 

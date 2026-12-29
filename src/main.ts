@@ -5,7 +5,6 @@ import { sfx, unlockAudio } from './audio'
 import { Hub, type Place } from './hub'
 import type { LongDogRun, Result } from './long-dog-run'
 import { ITEMS, persist, save, type Item } from './save'
-import { drawWinston } from './winston'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const canvas = $<HTMLCanvasElement>('game')
@@ -25,12 +24,24 @@ function resize() {
   canvas.height = h * dpr
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0)
 }
+/** Loaded once the 3D engine arrives, then kept for the whole visit. */
 let run: LongDogRun | undefined
+const scene = () => document.body.dataset.scene
 addEventListener('resize', () => { resize(); run?.resize() })
 resize()
 
-// The 3D engine is most of the download, so the garden loads without it.
-const loadRun = () => import('./long-dog-run')
+// The 3D engine is most of the download, so the logo and buttons show first.
+let loading: Promise<LongDogRun> | undefined
+function loadRun() {
+  loading ??= import('./long-dog-run').then(({ LongDogRun }) => {
+    run = new LongDogRun({ canvas: $<HTMLCanvasElement>('gl'), touch, calm, onOver: showResult, say })
+    document.body.classList.add('ready')
+    return run
+  })
+  loading.catch(() => { loading = undefined })
+  return loading
+}
+
 let paused = false
 const held = new Set<string>()
 
@@ -50,39 +61,32 @@ function showPrompt(p?: Place) {
 
 function enter(p: Place) {
   if (p.id === 'run') void startRun()
-  else if (p.id === 'wardrobe') openWardrobe()
+  else if (p.id === 'wardrobe') { goHome(); openWardrobe() }
 }
 
 function refresh() {
   $('treats').textContent = String(save.treats)
+  $('menu-treats').textContent = `${save.treats} treats`
   $('mute').setAttribute('aria-pressed', String(save.muted))
   $('mute').textContent = save.muted ? 'Sound off' : 'Sound on'
 }
 
-let starting = false
 async function startRun() {
-  if (starting) return
-  starting = true
-  $('prompt-go').textContent = $('start-play').textContent = 'Loading…'
+  $('start-play').textContent = 'Loading…'
   try {
-    const { LongDogRun } = await loadRun()
-    for (const d of document.querySelectorAll('dialog')) d.close()
-    held.clear()
-    paused = false
-    run?.dispose()
+    const game = await loadRun()
+    closeAll()
     show('toast', false)
-    run = new LongDogRun({ canvas: $<HTMLCanvasElement>('gl'), touch, calm, onOver: showResult, say })
+    game.start()
     document.body.dataset.scene = 'run'
     sfx.bark()
     ;(document.activeElement as HTMLElement | null)?.blur()
   } catch (e) {
     console.error(e)
     goHome()
-    $('prompt-blurb').textContent = 'The game didn’t load. Check your connection, or try a browser with WebGL.'
+    say('The game didn’t load. Check your connection, or try another browser.', true)
   } finally {
-    starting = false
-    $('prompt-go').textContent = hub.near?.action ?? ''
-    $('start-play').textContent = 'Play Long Dog Run'
+    $('start-play').textContent = 'Play'
   }
 }
 
@@ -98,12 +102,23 @@ function say(text: string, hint = false) {
   toastTimer = window.setTimeout(() => (el.hidden = true), hint ? 2600 : 900)
 }
 
-function goHome() {
+function closeAll() {
   for (const d of document.querySelectorAll('dialog')) d.close()
-  run?.dispose()
-  run = undefined
+  closeWardrobe()
   paused = false
   held.clear()
+}
+
+function goHome() {
+  closeAll()
+  show('toast', false)
+  run?.goHome()
+  document.body.dataset.scene = 'start'
+  refresh()
+}
+
+function goGarden() {
+  closeAll()
   document.body.dataset.scene = 'hub'
   refresh()
 }
@@ -121,7 +136,7 @@ function showResult(r: Result) {
 }
 
 function setPaused(on: boolean) {
-  if (!run || run.sim.over || paused === on) return
+  if (!run || scene() !== 'run' || run.sim.over || paused === on) return
   paused = on
   held.clear()
   const d = $<HTMLDialogElement>('pause')
@@ -131,11 +146,16 @@ function setPaused(on: boolean) {
 
 function openWardrobe() {
   renderWardrobe()
-  $<HTMLDialogElement>('wardrobe').showModal()
+  show('menu', false)
+  show('wardrobe', true)
+}
+function closeWardrobe() {
+  show('wardrobe', false)
+  show('menu', true)
 }
 
 function renderWardrobe() {
-  $('wardrobe-treats').textContent = `${save.treats} treats to spend`
+  $('wardrobe-treats').textContent = `${save.treats} treats`
   const list = $('items')
   list.replaceChildren(...ITEMS.map((item) => {
     const owned = save.owned.includes(item.id), on = save.worn[item.slot] === item.id
@@ -165,6 +185,7 @@ function choose(item: Item) {
   }
   persist()
   refresh()
+  run?.dress()
   const i = ITEMS.indexOf(item)
   renderWardrobe()
   ;($('items').children[i] as HTMLElement).focus()
@@ -187,13 +208,14 @@ async function share() {
 
 $('prompt-go').onclick = () => hub.near && enter(hub.near)
 $('start-play').onclick = () => void startRun()
-$('start-garden').onclick = goHome
-$('home-logo').onclick = () => { document.body.dataset.scene = 'start' }
+$('start-garden').onclick = goGarden
+$('start-wardrobe').onclick = openWardrobe
+$('home-logo').onclick = goHome
 $('again').onclick = () => void startRun()
 $('share').onclick = share
 $('resume').onclick = () => setPaused(false)
 $('pause-btn').onclick = () => setPaused(true)
-$('wardrobe-close').onclick = () => $<HTMLDialogElement>('wardrobe').close()
+$('wardrobe-close').onclick = closeWardrobe
 for (const b of document.querySelectorAll<HTMLElement>('.home')) b.onclick = goHome
 $('mute').onclick = () => { save.muted = !save.muted; persist(); refresh(); sfx.bark() }
 $('pause').addEventListener('cancel', (e) => { e.preventDefault(); setPaused(false) })
@@ -210,13 +232,14 @@ addEventListener('keydown', (e) => {
   if ([...JUMP_KEYS, ...LOW_KEYS].includes(e.code)) e.preventDefault()
   if (e.repeat) return
   held.add(e.code)
-  if (run) {
+  if (run && scene() === 'run') {
     if (JUMP_KEYS.includes(e.code)) run.sim.jump()
     if (LOW_KEYS.includes(e.code)) run.sim.dive()
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') run.sim.move(-1)
     if (e.code === 'ArrowRight' || e.code === 'KeyD') run.sim.move(1)
     if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); setPaused(true) }
-  } else if (document.body.dataset.scene === 'start') {
+  } else if (scene() === 'start') {
+    if (e.code === 'Escape') closeWardrobe()
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); void startRun() }
   } else if ([...JUMP_KEYS, 'Enter'].includes(e.code) && hub.near?.action) {
     e.preventDefault()
@@ -224,7 +247,7 @@ addEventListener('keydown', (e) => {
   }
 })
 addEventListener('keyup', (e) => held.delete(e.code))
-canvas.addEventListener('pointerdown', (e) => { if (document.body.dataset.scene === 'hub') hub.tap(e.clientX / scale) })
+canvas.addEventListener('pointerdown', (e) => { if (scene() === 'hub') hub.tap(e.clientX / scale) })
 
 // Swipes fire as soon as the finger has moved far enough, not when it lifts.
 const gl = $('gl')
@@ -234,7 +257,7 @@ gl.addEventListener('pointerdown', (e) => {
   swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
 })
 gl.addEventListener('pointermove', (e) => {
-  if (!swipe || !run || paused || e.pointerId !== swipe.id) return
+  if (!swipe || !run || scene() !== 'run' || paused || e.pointerId !== swipe.id) return
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return
   if (Math.abs(dx) > Math.abs(dy)) run.sim.move(dx > 0 ? 1 : -1)
@@ -248,29 +271,24 @@ addEventListener('contextmenu', (e) => { if (touch) e.preventDefault() })
 addEventListener('blur', () => { held.clear(); setPaused(true) })
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true) })
 
-function drawMirror(t: number) {
-  const m = $<HTMLCanvasElement>('mirror'), c = m.getContext('2d')!
-  c.setTransform(1, 0, 0, 1, 0, 0)
-  c.clearRect(0, 0, m.width, m.height)
-  drawWinston(c, { x: 390, ground: 306, len: 118, phase: 0, run: 0, t, worn: save.worn, scale: 2.25, happy: true })
-}
-
 let prev = performance.now()
 function frame(now: number) {
   const dt = Math.min(0.033, Math.max(0, (now - prev) / 1000))
   prev = now
-  if (run) {
+  if (scene() === 'hub') {
+    const down = (...k: string[]) => (k.some((c) => held.has(c)) ? 1 : 0)
+    hub.update(dt, down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA'))
+    hub.draw(ctx, W, H, gy)
+  } else if (run) {
     if (!paused) run.update(dt)
     run.draw(paused ? 0 : dt)
-    $('hud-score').textContent = Math.floor(run.sim.score).toLocaleString()
-    $('hud-len').textContent = `${run.sim.lengthCm()} cm`
-    $('hud-bones').textContent = String(run.sim.bones)
-  } else {
-    const down = (...k: string[]) => (k.some((c) => held.has(c)) ? 1 : 0)
-    const open = !!document.querySelector('dialog[open]') || document.body.dataset.scene === 'start'
-    hub.update(dt, open ? 0 : down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA'))
-    hub.draw(ctx, W, H, gy, document.body.dataset.scene === 'start')
-    if ($<HTMLDialogElement>('wardrobe').open) drawMirror(now / 1000)
+    if (scene() === 'run') {
+      const { sim } = run
+      $('hud-score').textContent = Math.floor(sim.score).toLocaleString()
+      $('hud-len').textContent = `${sim.lengthCm()} cm`
+      $('hud-mult').textContent = `×${+sim.multiplier.toFixed(1)} points`
+      $('hud-bones').textContent = String(sim.bones)
+    }
   }
   requestAnimationFrame(frame)
 }
@@ -278,6 +296,6 @@ function frame(now: number) {
 refresh()
 // Canvas text can't trigger a font load by itself.
 void document.fonts.load('20px "Bagel Fat One"').finally(() => requestAnimationFrame(frame))
-setTimeout(() => void loadRun().catch(() => {}), 1200)
+void loadRun().catch(() => {})
 
 if (import.meta.env.DEV) Object.assign(window, { dev: { save, hub, startRun, get run() { return run } } })

@@ -11,7 +11,7 @@ const CRASH_COST = 3
 
 export type LessonTopic = 'lane' | 'jump' | 'duck' | 'sausage' | 'stream'
 export type SimEvent =
-  | { type: 'jump' | 'bone' | 'zoomies' | 'bonk' | 'crash' | 'splash' | 'over' | 'finished' }
+  | { type: 'jump' | 'bone' | 'zoomies' | 'bandana' | 'saved' | 'bonk' | 'crash' | 'splash' | 'over' | 'finished' }
   | { type: 'sausage'; max: boolean }
   | { type: 'lost'; sausages: number }
   | { type: 'lesson'; about: LessonTopic }
@@ -25,7 +25,7 @@ export interface Block {
   hit?: { x: number; y: number; z: number; spin: number; vx: number; vy: number }
 }
 export interface Stream { z: number; w: number }
-export interface Pickup { kind: 'bone' | 'sausage' | 'gold'; x: number; y: number; z: number }
+export interface Pickup { kind: 'bone' | 'sausage' | 'gold' | 'bandana'; x: number; y: number; z: number }
 export interface SimOptions {
   emit?: (e: SimEvent) => void
   /** Swap in a seeded source to replay the same course. */
@@ -51,6 +51,8 @@ export class Sim {
   duck = 0
   zoom = 0
   safe = 0
+  /** Wearing his bandana: the next crash is free. */
+  bandana = false
   score = 0
   bones = 0
   longest = 1
@@ -174,7 +176,8 @@ export class Sim {
     const rest = this.speed * (1.15 - 0.3 * hard) + 3
     const s = this.random()
     if (s < 0.05 && this.d > 250) this.drop('gold', lanes[2], z + used + rest * 0.5, 0.8)
-    else if (s < 0.5) this.drop('sausage', lanes[Math.floor(this.random() * 3)], z + used + rest * 0.5)
+    else if (s < 0.1 && this.d > 150 && !this.bandana) this.drop('bandana', lanes[2], z + used + rest * 0.5, 0.8)
+    else if (s < 0.55) this.drop('sausage', lanes[Math.floor(this.random() * 3)], z + used + rest * 0.5)
     this.spawnZ = z + used + rest
   }
 
@@ -224,7 +227,7 @@ export class Sim {
     this.speed += ((this.zoom > 0 ? base * 1.45 : base) - this.speed) * Math.min(1, dt * 4)
     this.d += this.speed * dt
     this.phase += dt * (9 + this.speed * 0.55)
-    this.score += this.speed * dt * (1 + this.sausages * 0.1) * 1.5
+    this.score += this.speed * dt * this.multiplier * 1.5
     this.len += (BASE_LEN + this.sausages * PER_SAUSAGE - this.len) * Math.min(1, dt * 7)
     this.longest = Math.max(this.longest, this.sausages)
     while (this.lessons.length && this.lessons[0].z < this.d) this.emit({ type: 'lesson', about: this.lessons.shift()!.about })
@@ -299,6 +302,12 @@ export class Sim {
       if (this.safe > 0) continue
       this.fling(b)
       this.emit({ type: 'crash' })
+      if (this.bandana) {
+        this.bandana = false
+        this.safe = 1.5
+        this.emit({ type: 'saved' })
+        continue
+      }
       this.mishap(CRASH_COST)
       if (this.over) return
     }
@@ -307,6 +316,7 @@ export class Sim {
       const got = Math.abs(p.z - this.d - 0.2) < 0.85 && Math.abs(p.x - this.x) < 1.05 && Math.abs(p.y - this.h - 0.6) < 0.95
       if (!got) return true
       if (p.kind === 'bone') { this.bones++; this.score += 2; this.emit({ type: 'bone' }) }
+      else if (p.kind === 'bandana') { this.bandana = true; this.emit({ type: 'bandana' }) }
       else if (p.kind === 'gold') { this.zoom = 5; this.emit({ type: 'zoomies' }) }
       else {
         const max = this.sausages >= MAX_SAUSAGES
@@ -341,5 +351,7 @@ export class Sim {
     this.pickups = this.pickups.filter((p) => p.z > gone)
   }
 
+  /** Every sausage adds 0.2, up to three times the points. */
+  get multiplier() { return 1 + this.sausages * 0.2 }
   lengthCm(n = this.sausages) { return 55 + n * 12 }
 }

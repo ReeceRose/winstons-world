@@ -10,6 +10,7 @@
     <meta property="og:description" content="Eat sausages. Get longer. Don't trip." />
     <meta property="og:image" content="__SITE__/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" href="/icon.png" />
     <link rel="apple-touch-icon" href="/icon-512.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -20,21 +21,26 @@
   </head>
   <body data-scene="start">
     <canvas id="game" aria-label="Winston in his garden"></canvas>
-    <canvas id="gl" class="run-only" aria-label="Long Dog Run"></canvas>
+    <canvas id="gl" aria-label="Winston in the street"></canvas>
 
     <main id="start">
-      <div class="lockup">
-        <img src="/logo.svg" alt="Winston, a chocolate and tan dachshund with a wispy little mohawk" />
-        <h1><span>Winston's</span> <span class="sausage">World</span></h1>
+      <h1><img src="/logo.svg" alt="Winston's World" width="967" height="352" /></h1>
+      <div id="menu">
+        <button class="primary" id="start-play">Play</button>
+        <div class="pair">
+          <button id="start-wardrobe">Wardrobe<span id="menu-treats"></span></button>
+          <button id="start-garden">Garden<span>More places to sniff</span></button>
+        </div>
       </div>
-      <div class="actions">
-        <button class="primary" id="start-play">Play Long Dog Run</button>
-        <button id="start-garden">Explore the garden</button>
-      </div>
+      <section id="wardrobe" aria-labelledby="wardrobe-title" hidden>
+        <div class="bar"><h2 id="wardrobe-title">Wardrobe</h2><span id="wardrobe-treats"></span></div>
+        <div id="items"></div>
+        <button class="primary" id="wardrobe-close">Done</button>
+      </section>
     </main>
 
     <header class="hub-only">
-      <button id="home-logo" aria-label="Winston's World, start screen"><img src="/logo.svg" alt="" /></button>
+      <button class="chip" id="home-logo">Home</button>
       <div class="chips">
         <span class="chip"><b id="treats">0</b> treats</span>
         <button class="chip" id="mute">Sound on</button>
@@ -48,7 +54,7 @@
 
     <div id="hud" class="run-only">
       <div><b id="hud-score">0</b><span>score</span></div>
-      <div><b id="hud-len">69 cm</b><span>of dog</span></div>
+      <div><b id="hud-len">69 cm</b><span id="hud-mult">×1 points</span></div>
       <div><b id="hud-bones">0</b><span>treats</span></div>
       <button class="chip" id="pause-btn">Pause</button>
     </div>
@@ -62,7 +68,7 @@
       <div class="actions">
         <button class="primary" id="again" autofocus>Run again</button>
         <button id="share">Share score</button>
-        <button class="home">Back to the garden</button>
+        <button class="home">Home</button>
       </div>
     </dialog>
 
@@ -71,16 +77,8 @@
       <p>Winston has found something interesting.</p>
       <div class="actions">
         <button class="primary" id="resume" autofocus>Keep running</button>
-        <button class="home">Back to the garden</button>
+        <button class="home">Home</button>
       </div>
-    </dialog>
-
-    <dialog id="wardrobe" aria-labelledby="wardrobe-title">
-      <h2 id="wardrobe-title">Winston's wardrobe</h2>
-      <p id="wardrobe-treats"></p>
-      <canvas id="mirror" width="640" height="330" role="img" aria-label="Winston wearing his current outfit"></canvas>
-      <div id="items"></div>
-      <div class="actions"><button class="primary" id="wardrobe-close">Done</button></div>
     </dialog>
 
     <script type="module" src="/src/main.ts"></script>

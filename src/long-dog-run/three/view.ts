@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { LANE, STAGE_LEN } from '../layout'
+import type { Outfit } from '../../save'
 import type { Block, Pickup, Sim, SimEvent, Stream } from '../sim'
 import type { CreateView, RunView, ViewOptions } from '../view'
 import { Dog } from './dog'
@@ -15,6 +16,22 @@ const PIXEL_RATIO = [2, 1.5, 1]
 const water = curved({ color: '#4fa9cf' })
 const speck = new THREE.SphereGeometry(0.13, 6, 5)
 
+/** A soft halo, so the things worth grabbing stand out from a distance. */
+function halo(color: string) {
+  const c = document.createElement('canvas'), x = c.getContext('2d')!
+  c.width = c.height = 64
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32)
+  g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.45, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)')
+  x.fillStyle = g
+  x.fillRect(0, 0, 64, 64)
+  const m = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color, transparent: true, depthWrite: false, fog: false })
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;', 'mvPosition.y -= 0.0016 * mvPosition.z * mvPosition.z;\n\tgl_Position = projectionMatrix * mvPosition;')
+  }
+  return m
+}
+const glowWarm = halo('#ffe39a'), glowGold = halo('#ffd23c'), glowOrange = halo('#ffb067')
+
 export const createView: CreateView = (o) => new ThreeView(o)
 
 class ThreeView implements RunView {
@@ -27,6 +44,9 @@ class ThreeView implements RunView {
   private calm: boolean
   private meshes = new Map<Block | Stream | Pickup, THREE.Object3D>()
   private bits: { m: THREE.Mesh; v: THREE.Vector3; life: number }[] = []
+  /** 1 at the start screen, easing to 0 as a run begins. */
+  private pose = 1
+  private clock = 0
   private frameAvg = 1 / 60
   private frames = 0
 
@@ -35,6 +55,8 @@ class ThreeView implements RunView {
     this.calm = calm
     renderer ??= new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     renderer.shadowMap.enabled = true
+    renderer.toneMapping = THREE.NeutralToneMapping
+    renderer.toneMappingExposure = 1.12
     this.dog = new Dog(worn)
     this.scene.add(this.world, this.dog.group)
     this.street = new Street(this.scene, this.world)
@@ -48,6 +70,12 @@ class ThreeView implements RunView {
     this.camera.aspect = w / h
     this.camera.fov = w < h ? 72 : 56
     this.camera.updateProjectionMatrix()
+  }
+
+  dress(worn: Outfit) {
+    this.scene.remove(this.dog.group)
+    this.dog = new Dog(worn)
+    this.scene.add(this.dog.group)
   }
 
   react(e: SimEvent, sim: Sim) {
@@ -109,31 +137,38 @@ class ThreeView implements RunView {
     this.resize()
   }
 
-  draw(sim: Sim, dt: number) {
+  draw(sim: Sim, dt: number, home: boolean) {
     this.adapt(dt)
+    this.clock += dt
+    this.pose = home ? 1 : this.calm ? 0 : Math.max(0, this.pose - dt / 1.4)
     this.world.position.z = sim.d
-    this.street.update(sim.d, sim.over ? dt * 0.3 : dt, sim.d / STAGE_LEN)
+    const facing = sim.over ? 1 - sim.ending : this.pose
+    this.street.update(sim.d, sim.over ? dt * 0.3 : dt, sim.d / STAGE_LEN, home || this.pose > 0 ? 92 : 20, facing)
     this.sync(sim)
     this.moveBits(dt)
-    const run = sim.over ? 0 : sim.zoom > 0 ? 1.1 : 0.85
-    this.dog.update({ len: sim.len, at: sim.at, phase: sim.phase, run, air: !sim.grounded, vy: sim.vy, low: sim.over ? 0.8 : sim.low, side: sim.side, t: sim.t })
+    const run = home || sim.over ? 0 : sim.zoom > 0 ? 1.1 : 0.85
+    this.dog.update({ len: sim.len, at: sim.at, phase: sim.phase, run, air: !sim.grounded, vy: sim.vy, low: sim.over ? 0.8 : sim.low, side: sim.side, t: this.clock, pose: facing, bandana: sim.bandana })
     this.dog.group.visible = sim.safe <= 0 || this.calm || Math.sin(sim.t * 34) > -0.4
 
-    // Start on his face, swing behind him to run, and swing back at the end.
+    // At home the camera sits in front of him. Starting a run swings it round behind,
+    // and the end of a run brings it back to his face.
     const tall = this.camera.aspect < 1
-    const behind = new THREE.Vector3(sim.x * 0.72, 3.5 + sim.h * 0.75 + (tall ? 1.1 : 0) + sim.len * 0.3, sim.len * 1.05 + (tall ? 5 : 4.3))
+    const behind = new THREE.Vector3(sim.x * 0.72, 3.3 + sim.h * 0.75 + (tall ? 1.1 : 0) + sim.len * 0.3, sim.len * 1.05 + (tall ? 4.9 : 4.2))
     const aim = new THREE.Vector3(sim.x * 0.8, 0.7 + sim.h * 0.7, -5)
-    const face = new THREE.Vector3(sim.x + 1.9, sim.h + 1.5, tall ? -4.4 : -3.3)
-    const mug = new THREE.Vector3(sim.x, sim.h + (tall ? 0.4 : 0.7), 0.4)
-    let k = Math.min(1, sim.t / 1.5)
-    if (sim.over) k = Math.max(0, sim.ending)
-    if (this.calm) k = 1
+    const front = tall ? new THREE.Vector3(2.75, 1.25, -4.1) : new THREE.Vector3(2.35, 1.2, -3)
+    const look = tall ? new THREE.Vector3(0.02, 0.5, 0.35) : new THREE.Vector3(0.05, 0.62, 0.35)
+    // On wide screens he stands to the right, leaving room for the menu.
+    if (!tall) look.x += 1.05
+    if (sim.over && !tall) front.multiplyScalar(0.9)
+    front.x += sim.x; front.y += sim.h; look.x += sim.x; look.y += sim.h
+    let k = 1 - this.pose
+    if (sim.over) k = this.calm ? 1 : sim.ending
     k = k * k * (3 - 2 * k)
     // Swing round his side rather than through him.
-    this.camera.position.lerpVectors(face, behind, k).add(new THREE.Vector3(Math.sin(k * Math.PI) * 2.6, Math.sin(k * Math.PI) * 0.6, 0))
+    this.camera.position.lerpVectors(front, behind, k).add(new THREE.Vector3(Math.sin(k * Math.PI) * 2.4, Math.sin(k * Math.PI) * 0.7, 0))
     if (sim.shake > 0 && !this.calm) this.camera.position.x += Math.sin(sim.t * 70) * 0.13 * sim.shake
-    this.camera.lookAt(mug.lerp(aim, k))
-    this.canvas.style.background = `linear-gradient(${this.street.sky[0]}, ${this.street.sky[1]} 48%)`
+    this.camera.lookAt(look.lerp(aim, k))
+    this.canvas.style.background = `linear-gradient(${this.street.sky[0]}, ${this.street.sky[1]} 46%)`
     renderer!.render(this.scene, this.camera)
   }
 
@@ -158,6 +193,10 @@ function makeStream(s: Stream) {
 
 function makePickup(p: Pickup) {
   const m = solid(PROPS[p.kind])
-  if (p.kind !== 'bone') m.scale.setScalar(1.15)
+  if (p.kind === 'bone') return m
+  m.scale.setScalar(1.15)
+  const glow = new THREE.Sprite(p.kind === 'gold' ? glowGold : p.kind === 'bandana' ? glowOrange : glowWarm)
+  glow.scale.setScalar(2.1)
+  m.add(glow)
   return m
 }

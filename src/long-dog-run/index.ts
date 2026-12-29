@@ -22,18 +22,31 @@ const LESSONS = {
   stream: ['Longer than the stream? Walk across!', 'Longer than the stream? Walk across!'],
 }
 
-/** Joins the rules to the renderer, sound, saved progress and on-screen text. */
+/**
+ * Joins the rules to the renderer, sound, saved progress and on-screen text.
+ * One of these lives for the whole visit: it starts at home, then each run gets fresh rules.
+ */
 export class LongDogRun {
-  readonly sim: Sim
+  sim = new Sim()
+  home = true
   private view: RunView
 
   constructor(private o: Options) {
     this.view = createView({ canvas: o.canvas, worn: save.worn, calm: o.calm })
-    this.sim = new Sim({ emit: (e) => this.on(e), lesson: save.best === 0, endDelay: o.calm ? 0.5 : 1.7 })
   }
 
-  update(dt: number) { this.sim.update(dt) }
-  draw(dt: number) { this.view.draw(this.sim, dt) }
+  start() {
+    this.home = false
+    this.sim = new Sim({ emit: (e) => this.on(e), lesson: save.best === 0, endDelay: this.o.calm ? 0.5 : 1.7 })
+  }
+  goHome() {
+    this.home = true
+    this.sim = new Sim()
+  }
+  dress() { this.view.dress(save.worn) }
+
+  update(dt: number) { if (!this.home) this.sim.update(dt) }
+  draw(dt: number) { this.view.draw(this.sim, dt, this.home) }
   resize() { this.view.resize() }
   dispose() { this.view.dispose() }
 
@@ -45,6 +58,8 @@ export class LongDogRun {
       case 'bone': sfx.treat(); break
       case 'sausage': sfx.munch(); say(e.max ? 'Max dog! +50' : 'Longer!'); break
       case 'zoomies': sfx.zoom(); sfx.bark(); say('ZOOMIES!'); break
+      case 'bandana': sfx.zoom(); say('Bandana on! One free bonk'); break
+      case 'saved': sfx.bark(); say('Saved by the bandana!'); break
       case 'crash': case 'bonk': sfx.bump(); break
       case 'splash': sfx.splash(); break
       case 'lost':

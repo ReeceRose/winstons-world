@@ -51,12 +51,11 @@ export class Hub {
     this.target = { x: Math.max(140, Math.min(END - 90, place?.x ?? x)), place }
   }
 
-  draw(c: CanvasRenderingContext2D, W: number, H: number, gy: number, sceneryOnly = false) {
+  draw(c: CanvasRenderingContext2D, W: number, H: number, gy: number) {
     const goal = W >= END ? (END - W) / 2 : Math.max(0, Math.min(END - W, this.x - W / 2))
     this.cam = this.cam === undefined ? goal : this.cam + (goal - this.cam) * 0.09
     const look = lookAt(0)
     drawBackdrop(c, W, H, gy, this.cam, look, this.t)
-    if (sceneryOnly) return drawWeather(c, W, gy, this.cam, look, this.t)
     c.save()
     c.translate(-this.cam, gy)
     this.kennel(c, PLACES[0].x)

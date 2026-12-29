@@ -1,17 +1,20 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
+/** Curves the world away over the horizon. Every material needs this, or things float. */
+export function bend(s: { vertexShader: string }) {
+  s.vertexShader = s.vertexShader.replace(
+    '#include <project_vertex>',
+    `#include <project_vertex>
+    mvPosition.y -= 0.0016 * mvPosition.z * mvPosition.z * step(mvPosition.z, 0.0);
+    gl_Position = projectionMatrix * mvPosition;`,
+  )
+}
+
 /** Lambert material that curves the world away over the horizon. */
 export function curved(params: THREE.MeshLambertMaterialParameters = {}) {
   const m = new THREE.MeshLambertMaterial(params)
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace(
-      '#include <project_vertex>',
-      `#include <project_vertex>
-      mvPosition.y -= 0.0016 * mvPosition.z * mvPosition.z;
-      gl_Position = projectionMatrix * mvPosition;`,
-    )
-  }
+  m.onBeforeCompile = bend
   return m
 }
 
@@ -26,7 +29,9 @@ export function bake(parts: Part[]) {
     q.deleteAttribute('uv')
     q.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s)))
     const col = new THREE.Color(c), n = q.attributes.position.count, a = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) col.toArray(a, i * 3)
+    // Lighter on top, darker underneath: cheap soft shading.
+    const nor = q.attributes.normal
+    for (let i = 0; i < n; i++) { const k = 0.93 + nor.getY(i) * 0.11; a.set([col.r * k, col.g * k, col.b * k], i * 3) }
     q.setAttribute('color', new THREE.BufferAttribute(a, 3))
     return q
   }))

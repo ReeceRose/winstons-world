@@ -233,7 +233,7 @@ function drawHead(c: Ctx, p: Pose, chest: { x: number; y: number }, low: number)
 
   const blow = run * 9 + Math.sin(t * 5) * 1.6
   // A small wispy tuft, not spikes. See docs/WINSTON.md.
-  ;([[-9, 10, -4], [-5, 15, -2], [-1, 18, 3], [3, 14, 6], [6, 9, 7]] as const).forEach(([x, h, flop], i) => {
+  ;([[-8, 5, -4], [-5, 8, -3], [-2, 10, -2], [1, 8, 2], [4, 5, 3]] as const).forEach(([x, h, flop], i) => {
     c.fillStyle = ['#8a5638', '#b37a48', '#cd9a63', '#a86f42', '#8a5638'][i]
     const tip = x + flop - blow * 0.6
     c.beginPath()
