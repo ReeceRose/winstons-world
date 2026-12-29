@@ -1,5 +1,5 @@
 import { save } from '../save'
-import { become, keep, outdated, readBoards, Refused, rename, send, waiting, type Boards, type Entry, type Row } from './client'
+import { become, catchUp, keep, outdated, readBoards, Refused, rename, send, waiting, type Boards, type Entry, type Row } from './client'
 import { listing, LISTINGS } from './games'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -67,7 +67,7 @@ export function showRank(el: HTMLElement, game: string, entry?: Entry) {
     }
   }
   function ask() {
-    const who = whoForm('Save', async (name, email) => { await become(name, email); await submit() })
+    const who = whoForm('Save', async (name, email) => { await become(name, email); greet(); await submit() })
     fill(who.form)
     return who
   }
@@ -130,12 +130,19 @@ $('board-games').replaceChildren(picker)
 $('board-today').onclick = () => { period = 'today'; draw() }
 $('board-all').onclick = () => { period = 'all'; draw() }
 $('board-close').onclick = () => board.close()
-$('board-who').onclick = () => {
+/** The main screen says who is playing on this device. */
+function greet() { $('start-who').textContent = save.name ? `Playing as ${save.name}` : 'Add your name' }
+greet()
+
+$('start-who').onclick = $('board-who').onclick = () => {
   const dialog = $<HTMLDialogElement>('player')
   $('player-form').replaceChildren(whoForm('Save', async (name, email) => {
     await rename(name, email)
+    greet()
     dialog.close()
-    void load()
+    if (board.open) void load()
+    // Runs from before they had a name can go now.
+    void catchUp()
   }).form)
   dialog.showModal()
 }

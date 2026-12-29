@@ -57,6 +57,12 @@ async function flow(engine: string, browser: Browser, w: number, h: number) {
   const name = `${engine}-${w}x${h}`, email = `${name}@example.com`
   const { context, page } = await visit(browser, w, h)
   await shot(page, `${name}-1-start`)
+  assert.equal(await page.textContent('#start-who'), 'Add your name')
+  const fits = await page.evaluate(() => {
+    const box = (q: string) => document.querySelector(q)!.getBoundingClientRect()
+    return { bottom: box('#start-who').bottom <= innerHeight, logo: box('#start h1').bottom <= box('#menu').top }
+  })
+  assert.deepEqual(fits, { bottom: true, logo: true }, `${name}: start screen`)
 
   // Play, crash, enter a name, see the rank.
   await pickRun(page)
@@ -107,11 +113,13 @@ async function flow(engine: string, browser: Browser, w: number, h: number) {
 
   // A new private window with the same email is the same player.
   const later = await visit(browser, w, h)
-  await later.page.click('#start-boards')
-  await later.page.click('#board-who')
+  await later.page.click('#start-who')
   await later.page.fill('#player [name=dog]', 'Tony')
   await later.page.fill('#player [name=email]', ` ${email.toUpperCase()} `)
   await later.page.click('#player .primary')
+  await later.page.waitForFunction(() => document.querySelector('#start-who')?.textContent === 'Playing as Tony')
+  await shot(later.page, `${name}-6-named`)
+  await later.page.click('#start-boards')
   await later.page.waitForSelector('#board .you')
   assert.equal(await later.page.locator('#board .you td').last().textContent(), best, `${name}: same row`)
   await later.context.close()
