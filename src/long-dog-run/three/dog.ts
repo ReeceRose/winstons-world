@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Outfit } from '../../save'
+import { fabric, type Fabric } from './knit'
 import { ease, lock, loft, sculpt, type Clay, type V3 } from './sculpt'
 import { bake, ball, bend, box, cone, curved, solid, tube, type Part } from './toon'
 
@@ -42,6 +43,8 @@ export class Dog {
   private tail = new THREE.Group()
   private bandana: THREE.Mesh
   private cape?: THREE.Mesh
+  /** A knitted tube over his body, with a cuff at each end. */
+  private knit?: Fabric & { tube: THREE.BufferGeometry; cuffs: THREE.BufferGeometry[] }
   /** Two halves of a hot dog bun, and the mustard down his back. */
   private bun?: THREE.BufferGeometry[]
   private skirt?: THREE.Mesh
@@ -87,6 +90,17 @@ export class Dog {
     ]), curved({ vertexColors: true, side: THREE.DoubleSide }))
     this.group.add(this.bandana)
 
+    const weave = fabric(worn.body)
+    if (weave) {
+      const tube = tubeGeometry(RINGS, SIDES, () => new THREE.Color('#fff'))
+      tube.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(tube.attributes.position.count * 2), 2))
+      const cuffs = [0, 1].map(() => tubeGeometry(CUFF.length - 1, SIDES, () => new THREE.Color(weave.cuff)))
+      const m = this.mesh(tube)
+      m.material = this.hero ? new THREE.MeshPhysicalMaterial({ map: weave.map, roughness: 0.9 }) : curved({ map: weave.map })
+      if (this.hero) m.material.onBeforeCompile = bend
+      this.group.add(m, ...cuffs.map((g) => this.mesh(g)))
+      this.knit = { ...weave, tube, cuffs }
+    }
     if (worn.body === 'hotdog') {
       const crust = (_: number, a: number) => mix('#c97b34', '#eaa957', ease(-0.5, 0.9, Math.cos(a)))
       this.bun = [
@@ -271,6 +285,21 @@ export class Dog {
     }
     pos.needsUpdate = nor.needsUpdate = true
 
+    if (this.knit) {
+      const { tube, cuffs, size, around } = this.knit, uv = tube.attributes.uv, from = 0.16, to = len - 0.1
+      const wrap = (g: THREE.BufferGeometry, i: number, b: number, loose: number) => {
+        const { q, w, h, drop } = frame(b)
+        ring(g, i, SIDES, centre.set(q.x, q.y + drop, q.z), right, up, w + loose, h + loose, fwd, 0)
+      }
+      for (let i = 0; i <= RINGS; i++) {
+        const b = from + (i / RINGS) * (to - from)
+        wrap(tube, i, b, 0.02)
+        // Measured in metres from his chest, so stitches keep their size and a longer dog gets more of them.
+        for (let j = 0; j <= SIDES; j++) uv.setXY(i * (SIDES + 1) + j, (j / SIDES) * around + 0.25, b / size)
+      }
+      uv.needsUpdate = true
+      cuffs.forEach((g, end) => CUFF.forEach(([along, loose], i) => wrap(g, i, (end ? to : from) - 0.05 + along, loose)))
+    }
     if (this.bun) {
       const [left, other, mustard] = this.bun
       const from = 0.02, long = len + 0.1
@@ -365,11 +394,11 @@ glossy.onBeforeCompile = bend
 const ringAt = (i: number, of = RINGS) => { const u = i / of; return u - Math.sin(u * Math.PI * 2) * 0.085 }
 
 /** A tube with no shape yet: its points are placed every frame, along his spine. */
-function tubeGeometry(rings: number, sides: number, colour: (ring: number, angle: number, side: number) => THREE.Color) {
+function tubeGeometry(rings: number, sides: number, colour: (ring: number, angle: number) => THREE.Color) {
   const g = new THREE.BufferGeometry(), count = (rings + 1) * (sides + 1), col = new Float32Array(count * 3), idx: number[] = []
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= sides; j++) {
     const k = i * (sides + 1) + j
-    colour(i, (j / sides) * Math.PI * 2, j).toArray(col, k * 3)
+    colour(i, (j / sides) * Math.PI * 2).toArray(col, k * 3)
     if (i < rings && j < sides) { const b = k + sides + 1; idx.push(k, b, k + 1, b, b + 1, k + 1) }
   }
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
@@ -389,16 +418,14 @@ function ring(g: THREE.BufferGeometry, i: number, sides: number, c: THREE.Vector
   pos.needsUpdate = nor.needsUpdate = true
 }
 
-const COVERED = ['jumper', 'raincoat', 'bee']
+/** Along and outwards, in metres. */
+const CUFF = [[0, -0.01], [0.012, 0.034], [0.088, 0.034], [0.1, 0.01]]
 function bodyGeometry(outfit = '') {
-  return tubeGeometry(RINGS, SIDES, (i, a, j) => {
+  return tubeGeometry(RINGS, SIDES, (i, a) => {
     const up = Math.cos(a)
     // Darkest along his back, warmer down his sides.
     const c = mix(FUR_TOP, FUR, ease(0.72, 0.97, up)).lerp(new THREE.Color(FUR_LIGHT), ease(0.55, -0.85, up) * 0.85)
-    if (!COVERED.includes(outfit) || i < 11 || i > 52) return c
-    const cuff = i < 14 || i > 49, band = i % 10
-    if (outfit === 'raincoat') return c.set(cuff ? '#d99c12' : '#f2bd2c')
-    if (outfit === 'bee') return c.set(i % 8 < 4 ? '#f7c22e' : '#33241f')
-    return c.set(cuff ? '#0d5a3b' : band === 2 || band === 5 ? '#f6efe2' : band === 3 || band === 4 ? (j % 4 < 2 ? '#cf3b2e' : '#f6efe2') : '#14724d')
+    if (outfit !== 'raincoat' || i < 11 || i > 52) return c
+    return c.set(i < 14 || i > 49 ? '#d99c12' : '#f2bd2c')
   })
 }
