@@ -108,13 +108,13 @@ export const badgers = {
 }
 export const mound = bake([{ g: new THREE.TorusGeometry(0.66, 0.24, 10, 26), c: '#8a5d43', r: [1.57, 0, 0], s: [1, 1, 0.8] }, ...Array.from({ length: 9 }, (_, i): Part => ({ g: ball(0.13, 8), c: i % 2 ? '#7a5039' : '#9b6d50', p: [Math.sin(i * 0.7) * 0.8, 0.07, Math.cos(i * 0.7) * 0.8] }))])
 
-/** On the hunt for a dirty dog. Faces -z. */
-export const human = (shirt: string, hair: string) => ({
+/** On the hunt for a dirty dog, unless there is no towel. Faces -z. */
+export const human = (shirt: string, hair: string, towel = true) => ({
   body: bake([
     { g: tube(0.23, 0.29, 0.72, 18), c: shirt, p: [0, 1.12, 0] }, { g: ball(0.24, 18), c: shirt, p: [0, 1.46, 0], s: [1.1, 0.6, 0.9] }, { g: ball(0.23, 20), c: '#f0bd95', p: [0, 1.78, 0] }, { g: ball(0.25, 20), c: hair, p: [0, 1.85, 0.05], s: [1, 0.85, 1] }, { g: ball(0.045, 8), c: '#e59a78', p: [0, 1.75, -0.23] },
     ...[-1, 1].flatMap((x): Part[] => [{ g: ball(0.028, 8), c: '#2b1712', p: [x * 0.09, 1.8, -0.2] }, { g: new THREE.CapsuleGeometry(0.07, 0.42, 4, 10), c: shirt, r: [1.1, 0, x * 0.15], p: [x * 0.31, 1.25, -0.2] }, { g: ball(0.08, 10), c: '#f0bd95', p: [x * 0.28, 1.13, -0.45] }]),
     // The towel is ready.
-    { g: box(0.66, 0.4, 0.07), c: '#8fd0dc', p: [0, 0.98, -0.5] }, { g: box(0.67, 0.06, 0.08), c: '#ffffff', p: [0, 0.87, -0.5] },
+    ...(towel ? [{ g: box(0.66, 0.4, 0.07), c: '#8fd0dc', p: [0, 0.98, -0.5] }, { g: box(0.67, 0.06, 0.08), c: '#ffffff', p: [0, 0.87, -0.5] }] as Part[] : []),
   ]),
   leg: bake([{ g: tube(0.11, 0.1, 0.72, 12), c: '#4a5a78', p: [0, -0.36, 0] }, { g: ball(0.13, 12), c: '#e8536f', s: [0.95, 0.6, 1.5], p: [0, -0.74, -0.07] }]),
 })

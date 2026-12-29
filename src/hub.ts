@@ -8,6 +8,7 @@ export interface Place { id: PlaceId; x: number; name: string; blurb: string; ac
 /** The lawn turns to sand here. */
 export const SAND = 43
 export const PLACES: Place[] = [
+  { id: 'walk', x: -25.2, name: 'Walkies!', blurb: 'You hold the lead. He makes the plans.', action: 'Play' },
   { id: 'drop', x: -20.5, name: 'Drop It!', blurb: 'He wants to play. He won’t let go. Poke his bum.', action: 'Play' },
   { id: 'tennis', x: -15.8, name: 'Garden Tennis', blurb: 'Swipe in time. Outlast the badger.', action: 'Play' },
   { id: 'bowl', x: -11.1, name: 'Sausage Bowling', blurb: 'He is the ball. Up to four can play.', action: 'Play' },
@@ -27,7 +28,7 @@ export const PLACES: Place[] = [
 ]
 /** A press this close is on Winston himself, so he stays where he is. */
 const ON_HIM = 0.6
-const START = -21.7, END = 53, WALK = 4
+const START = -26.4, END = 53, WALK = 4
 
 /** Everything the garden needs from a renderer. */
 export interface GardenView {

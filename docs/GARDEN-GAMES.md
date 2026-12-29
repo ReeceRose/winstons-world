@@ -1,6 +1,6 @@
 # Garden games
 
-Thirteen short games, played from the garden or from Play on the start screen. All work with one thumb. On a keyboard, use the arrow keys or WASD, and Space.
+Fourteen short games, played from the garden or from Play on the start screen. All work with one thumb. On a keyboard, use the arrow keys or WASD, and Space.
 
 In the garden, tap a spot to walk there, or hold to keep walking. Stopping by a game shows its name and a Play button. Walking never opens a game by itself.
 
@@ -13,6 +13,7 @@ In the garden, tap a spot to walk there, or hold to keep walking. Stopping by a 
 | **Sausage Bowling** | Drag to line up, flick to bowl, tap to turn sideways | Tenpin rules, ten frames. Winston is the ball. See below |
 | **Garden Tennis** | Swipe as the ball reaches him | He runs to the ball himself. Early goes left, late goes right, and a faster swipe hits harder. Three misses end it. See below |
 | **Drop It!** | Tap Winston to poke him, tap the ball to grab it | He won't let go of the ball. Grab it while he looks round. The game ends at dinner. See below |
+| **Walkies!** | Let go to let him roam, hold to reel him in | Good sniffs keep him happy. Mud, geese and tangles don't. He lies down when he has had enough. See below |
 | **Fetch!** | Flick up to throw, drag to steer | 6 throws. Points are metres run: ×3 before it bounces, ×2 after one bounce. Leave it lying and a gull takes it |
 | **Leaf Pile Leap** | Hold, let go to leap, hold in the air to flip | Land in the pile. The middle and clean flips score more. Three misses end it |
 | **Paddling Pool Splash** | Tap as the ring closes | Taps play the tune. Runs of 10 raise the multiplier, up to ×4 |
@@ -60,6 +61,21 @@ Winston's favourite game in real life. He loves fetch, but not giving the ball b
 - **Keyboard.** Up pokes his bum, left or right his tummy, down his ear. Space grabs.
 
 The numbers are in `src/games/drop.ts`. Tests check that quicker hands win more, and that one trick or blind grabbing doesn't.
+
+## Walkies!
+
+You walk up the trail by yourself, holding the lead. Winston goes for whatever smells nearest, good or bad.
+
+- **Roam.** With the lead loose he can reach about 4.6 m. A sniff takes 0.4 seconds, so he is easily pulled away from one.
+- **Reel in.** He walks beside you and goes for nothing. He tires faster while he is held, and there are no points in it.
+- **Happiness.** It falls all the time, and faster as the walk goes on. Sniffs and trail sausages bring it back. At 0 he lies down, and you carry him home.
+- **Trouble.** Pink scent is good and green is muck, which he rolls in. Geese honk. Both upset him, hold everyone up and end the streak.
+- **Trees.** If the lead rubs on a trunk for 0.2 seconds, he is tangled. Reeling him in first brings him back round.
+- **Points.** 1 a metre, 10 a sniff and 30 a sausage. Finds are multiplied by the streak, up to ×5.
+- **Countries.** Woods with more trees, a meadow with more geese, then a snowy hill. They change every 130 m and go round again.
+- **Keyboard.** Hold Space.
+
+The numbers are in `src/games/walk.ts`. Tests check that quicker hands walk further, and that never or always reeling him in does badly.
 
 ## Playing offline
 

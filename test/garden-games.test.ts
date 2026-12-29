@@ -15,8 +15,10 @@ import { PoolRules } from '../src/games/pool.ts'
 import type { GameEvent, Rules, Touch } from '../src/games/rules.ts'
 import { SnakeRules } from '../src/games/snake.ts'
 import { SEA, SurfRules } from '../src/games/surf.ts'
+import { SHORT, WalkRules } from '../src/games/walk.ts'
 import { DEEP, HALF as COURT, TennisRules, WIND } from '../src/games/tennis.ts'
 import { seeded } from './bot.ts'
+import { heel } from './heel.ts'
 
 const DT = 1 / 120
 const at = (x: number, z: number, sx = 0, sy = 0): Touch => ({ x, z, sx, sy })
@@ -217,6 +219,34 @@ test('Drop It!: a tap finds the nearest part of him, and the ball', () => {
   const miss = ready()
   miss.press(at(9, 9))
   assert.equal(miss.phase, 'stare')
+})
+
+/** Walks Winston with hands that are this many seconds late. */
+function stroll(seed: number, late: number) {
+  const seen: boolean[] = []
+  return play(new WalkRules({ random: seeded(seed) }), 600, (g) => { seen.push(heel(g)); if (seen.length > late * 30) g.act(seen.shift()!) })
+}
+const SEEDS = Array.from({ length: 16 }, (_, i) => i + 1)
+const mean = (f: (seed: number) => number) => SEEDS.reduce((n, s) => n + f(s), 0) / SEEDS.length
+
+test('Walkies!: quicker hands walk further, and never or always reeling in does badly', () => {
+  const [quick, slow] = [0.15, 0.5].map((late) => mean((s) => { const g = stroll(s, late); assert.ok(g.finished, `seed ${s} never ended`); return g.score }))
+  const loose = mean((s) => play(new WalkRules({ random: seeded(s) }), 600, () => {}).score)
+  const tight = mean((s) => play(new WalkRules({ random: seeded(s) }), 600, (g) => g.act(true)).score)
+  assert.ok(quick > slow * 1.4 && slow > loose * 1.4 && loose > tight, [quick, slow, loose, tight].join(', '))
+})
+
+test('Walkies!: he goes for good and bad alike, and reeling in keeps him out of trouble', () => {
+  for (const [kind, fuss] of [['smell', undefined], ['muck', 'muck'], ['goose', 'goose']] as const) for (const hold of [false, true]) {
+    const g = new WalkRules({ random: seeded(1) }), only = { kind, x: 2, z: 5, done: false, t: 0 }
+    g.finds = [only]; g.trees = []
+    if (hold) g.act(true)
+    let had: string | undefined
+    for (let i = 0; i < 2 / DT; i++) { g.update(DT); had ??= g.fuss }
+    assert.equal(only.done, !hold, `${kind}, holding: ${hold}`)
+    assert.equal(had, hold ? undefined : fuss)
+    if (hold) assert.ok(Math.hypot(g.dog.x, g.dog.z - g.you.z) <= SHORT + 0.01)
+  }
 })
 
 test('Sausage Snake: a careful player grows, and walls end it', () => {

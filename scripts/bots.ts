@@ -15,6 +15,8 @@ import type { Rules, Touch } from '../src/games/rules.ts'
 import { PIT, type SnakeRules } from '../src/games/snake.ts'
 import type { SurfRules } from '../src/games/surf.ts'
 import { WIND, type TennisRules } from '../src/games/tennis.ts'
+import type { WalkRules } from '../src/games/walk.ts'
+import { heel } from '../test/heel.ts'
 import type { Move } from '../src/long-dog-run/ranked.ts'
 import type { Sim } from '../src/long-dog-run/sim.ts'
 import { think } from '../test/bot.ts'
@@ -103,6 +105,10 @@ const BOTS: { [K in GameId]: () => Bot<never> } = {
       if (r.open && r.at > 0.4) r.grab()
     },
     until: (r) => r.balls === 3 && r.phase === 'away', after: 0.4, zoom: 1.25, still: 0.6,
+  }),
+  walk: (): Bot<WalkRules> => ({
+    play: (r) => r.act(heel(r)),
+    until: (r) => r.you.z > 40 && r.nosing > 0.5 && Math.abs(r.dog.x) > 1.5, after: 0.5, zoom: 1.2, still: 0.9,
   }),
   fetch: (): Bot<FetchRules> => ({
     play: (r) => {

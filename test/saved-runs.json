@@ -278,5 +278,25 @@
         "steps": 7200
       }
     ]
+  },
+  "walkies": {
+    "version": 1,
+    "results": [
+      {
+        "score": 479,
+        "detail": 149,
+        "steps": 7200
+      },
+      {
+        "score": 589,
+        "detail": 149,
+        "steps": 7200
+      },
+      {
+        "score": 409,
+        "detail": 149,
+        "steps": 7200
+      }
+    ]
   }
 }

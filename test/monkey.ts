@@ -2,6 +2,7 @@ import { hypot } from '../src/leaderboard/exact.ts'
 import { Recording, seeded } from '../src/leaderboard/replay.ts'
 import type { GameId } from '../src/games/list.ts'
 import { GardenRun, inputs, RANKED, startLevel } from '../src/games/ranked.ts'
+import { heel } from './heel.ts'
 import type { Rules, Touch } from '../src/games/rules.ts'
 
 /** Pokes at a garden game with fingers and keys, sometimes sensibly, and records it. Runs in Node and in browsers. */
@@ -51,6 +52,7 @@ export function monkeyRun(id: GameId, seed: number, seconds: number) {
         if (at) rec.input(...inputs.touch(id, 'press', touch(at.x, at.z, 0, 0)))
         rec.step(); continue
       }
+      if (id === 'walk') { const hold: boolean = p < 0.05 ? !finger : heel(g); if (hold !== finger) rec.input(...inputs.act((finger = hold))); rec.step(); continue }
       if (id === 'leaf') { if (p < 0.12) { finger = !finger; rec.input(...inputs.act(finger)) } }
       else if (id !== 'badger' && id !== 'pool') {
         if (!finger) { rec.input(...inputs.touch(id, 'press', aim ?? any)); finger = true }
