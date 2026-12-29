@@ -1,13 +1,19 @@
 import { music, sfx } from '../audio'
 import { persist, save } from '../save'
+import { Recording, STEP } from '../leaderboard/replay'
+import { DogRun, longDogRun, MOVES, type Move } from './ranked'
 import { Sim, type SimEvent } from './sim'
 // The two lines to change to use a different renderer.
 import { ThreeGarden } from './three/garden'
 import { createView } from './three/view'
 import type { GardenView } from '../hub'
+import type { Entry, Ticket } from '../leaderboard/client'
 import type { RunView } from './view'
 
-export interface Result { score: number; metres: number; longest: number; bones: number; newBest: boolean }
+export interface Result { score: number; metres: number; longest: number; bones: number; newBest: boolean
+  /** For the leaderboard. Missing if the run started without a seed from the server. */
+  entry?: Entry
+}
 export interface Options {
   canvas: HTMLCanvasElement
   touch: boolean
@@ -24,6 +30,21 @@ const LESSONS = {
   stream: ['Longer than the stream? Walk across!', 'Longer than the stream? Walk across!'],
 }
 
+const MOVING = ['d', 'x', 'h', 'len', 'phase', 'low', 'side', 't', 'shake', 'ending'] as const
+type Moving = Record<(typeof MOVING)[number], number>
+const moving = (s: Sim) => Object.fromEntries(MOVING.map((k) => [k, s[k]])) as Moving
+
+/**
+ * What to draw when a frame lands between two steps. Everything that isn't
+ * blended is read straight from the rules, which are never changed.
+ */
+function between(a: Moving, sim: Sim, k: number): Sim {
+  const s: Sim = Object.create(sim)
+  for (const f of MOVING) s[f] = a[f] + (sim[f] - a[f]) * k
+  s.at = (behind) => sim.at(behind + sim.d - s.d)
+  return s
+}
+
 /**
  * Joins the rules to the renderer, sound, saved progress and on-screen text.
  * One of these lives for the whole visit: it starts at home, then each run gets fresh rules.
@@ -32,6 +53,11 @@ export class LongDogRun {
   sim = new Sim()
   home = true
   private view: RunView
+  private recording?: Recording<DogRun>
+  private ticket?: Ticket
+  /** Time not yet played by the rules, always less than one step. */
+  private spare = 0
+  private before?: Moving
   private yard?: GardenView
 
   constructor(private o: Options) {
@@ -41,20 +67,36 @@ export class LongDogRun {
   /** Built the first time he goes there. */
   get garden() { return (this.yard ??= new ThreeGarden(this.o.canvas, save.worn)) }
 
-  start() {
+  /** With a ticket the run can be ranked. Without one it plays just the same. */
+  start(ticket?: Ticket) {
     music.start()
     this.home = false
-    this.sim = new Sim({ emit: (e) => this.on(e), lesson: save.best === 0, endDelay: this.o.calm ? 0.5 : 1.7 })
+    this.ticket = ticket
+    this.recording = new Recording(longDogRun, new DogRun(ticket?.seed ?? Math.floor(Math.random() * 2 ** 31), {
+      emit: (e) => this.on(e), lesson: ticket ? ticket.setup === 1 : save.best === 0, endDelay: this.o.calm ? 0.5 : 1.7,
+    }))
+    this.sim = this.recording.play.sim
+    this.spare = 0
+    this.before = undefined
   }
   goHome() {
     music.stop()
     this.home = true
+    this.recording = this.before = undefined
     this.sim = new Sim()
   }
   dress() { this.view.dress(save.worn); this.yard?.dress(save.worn) }
 
-  update(dt: number) { if (!this.home) this.sim.update(dt) }
-  draw(dt: number) { this.view.draw(this.sim, dt, this.home) }
+  press(move: Move) { this.recording?.input(MOVES.indexOf(move)) }
+
+  update(dt: number) {
+    if (!this.recording) return
+    for (this.spare += dt; this.spare >= STEP; this.spare -= STEP) {
+      this.before = moving(this.sim)
+      this.recording.step()
+    }
+  }
+  draw(dt: number) { this.view.draw(this.before ? between(this.before, this.sim, this.spare / STEP) : this.sim, dt, this.home) }
   resize() { this.view.resize(); this.yard?.resize() }
   dispose() { this.view.dispose() }
 
@@ -87,6 +129,7 @@ export class LongDogRun {
     save.longest = Math.max(save.longest, longest)
     save.treats += s.bones
     persist()
-    this.o.onOver({ score, metres: Math.floor(s.d), longest, bones: s.bones, newBest })
+    this.o.onOver({ score, metres: Math.floor(s.d), longest, bones: s.bones, newBest,
+      entry: this.ticket && this.recording && { ...this.ticket, inputs: this.recording.inputs, score } })
   }
 }

@@ -3,7 +3,10 @@ import '@fontsource-variable/figtree/wght.css'
 import './style.css'
 import { music, sfx, unlockAudio } from './audio'
 import { Hub, type Place } from './hub'
+import { prepare, take } from './leaderboard/client'
+import { openBoards, showRank } from './leaderboard/screens'
 import type { LongDogRun, Result } from './long-dog-run'
+import { longDogRun } from './long-dog-run/ranked'
 import { ITEMS, persist, save, type Item } from './save'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -56,14 +59,20 @@ function refresh() {
   $('mute').textContent = save.muted ? 'Sound off' : 'Sound on'
 }
 
-async function startRun() {
+/** The first run includes a short lesson, which changes the course. */
+const setup = () => (save.best === 0 ? 1 : 0)
+
+/** `wait` gives the leaderboard a moment, in ms, to send a seed. Run again never waits. */
+async function startRun(wait = 1000) {
   $('start-play').textContent = 'Loading…'
   try {
-    const game = await loadRun()
+    const [game, ticket] = await Promise.all([loadRun(), take(longDogRun.id, setup(), wait)])
     closeAll()
     show('toast', false)
     game.resize()
-    game.start()
+    game.start(ticket)
+    // Ready for the next run, which won't have the lesson.
+    prepare(longDogRun.id, 0)
     document.body.dataset.scene = 'run'
     sfx.bark()
     ;(document.activeElement as HTMLElement | null)?.blur()
@@ -126,6 +135,8 @@ function showResult(r: Result) {
   $('over-detail').textContent = `${r.metres} m run. ${r.longest} cm at his longest. ${r.bones} treats collected.`
   $('over-best').textContent = `Best score: ${save.best.toLocaleString()}`
   $('share').textContent = 'Share score'
+  prepare(longDogRun.id, setup())
+  showRank($('over-rank'), longDogRun.id, r.entry)
   $<HTMLDialogElement>('over').showModal()
 }
 
@@ -207,7 +218,8 @@ $('start-play').onclick = () => void startRun()
 $('start-garden').onclick = () => void goGarden()
 $('start-wardrobe').onclick = openWardrobe
 $('home-logo').onclick = goHome
-$('again').onclick = () => void startRun()
+$('again').onclick = () => void startRun(0)
+$('start-boards').onclick = () => void openBoards()
 $('share').onclick = share
 $('resume').onclick = () => setPaused(false)
 $('pause-btn').onclick = () => setPaused(true)
@@ -229,10 +241,10 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return
   held.add(e.code)
   if (run && scene() === 'run') {
-    if (JUMP_KEYS.includes(e.code)) run.sim.jump()
-    if (LOW_KEYS.includes(e.code)) run.sim.dive()
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') run.sim.move(-1)
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') run.sim.move(1)
+    if (JUMP_KEYS.includes(e.code)) run.press('jump')
+    if (LOW_KEYS.includes(e.code)) run.press('dive')
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') run.press('left')
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') run.press('right')
     if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); setPaused(true) }
   } else if (scene() === 'start') {
     if (e.code === 'Escape') closeWardrobe()
@@ -256,9 +268,9 @@ gl.addEventListener('pointermove', (e) => {
   if (!swipe || !run || scene() !== 'run' || paused || e.pointerId !== swipe.id) return
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return
-  if (Math.abs(dx) > Math.abs(dy)) run.sim.move(dx > 0 ? 1 : -1)
-  else if (dy < 0) run.sim.jump()
-  else run.sim.dive()
+  if (Math.abs(dx) > Math.abs(dy)) run.press(dx > 0 ? 'right' : 'left')
+  else if (dy < 0) run.press('jump')
+  else run.press('dive')
   // One move per touch, however long the swipe: lift the finger to move again.
   swipe = undefined
 })
@@ -291,6 +303,7 @@ function frame(now: number) {
 
 refresh()
 requestAnimationFrame(frame)
+prepare(longDogRun.id, setup())
 // Text painted on 3D signs can't trigger a font load by itself.
 void document.fonts.load('20px "Bagel Fat One"').finally(() => loadRun().catch(() => {}))
 

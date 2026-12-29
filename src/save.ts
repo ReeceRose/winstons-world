@@ -22,10 +22,13 @@ export interface Save {
   best: number
   longest: number
   muted: boolean
+  /** The name on the leaderboard, and a private ID. Empty until the first score is saved. */
+  name: string
+  player: string
 }
 
 const KEY = 'winstons-world'
-const fresh: Save = { treats: 0, owned: ['jumper'], worn: {}, best: 0, longest: 0, muted: false }
+const fresh: Save = { treats: 0, owned: ['jumper'], worn: {}, best: 0, longest: 0, muted: false, name: '', player: '' }
 
 function load(): Save {
   try {

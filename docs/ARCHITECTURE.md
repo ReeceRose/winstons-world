@@ -1,6 +1,6 @@
 # Architecture
 
-A static site: TypeScript built by Vite, with no server. Progress is stored in the player's browser.
+A TypeScript site built by Vite, plus four small Vercel Functions for the leaderboard. Progress is stored in the player's browser, and the games work without the server.
 
 | Path | Job |
 | --- | --- |
@@ -11,11 +11,13 @@ A static site: TypeScript built by Vite, with no server. Progress is stored in t
 | `src/long-dog-run/view.ts` | What the game needs from a renderer |
 | `src/long-dog-run/three/` | The Three.js renderer, and the only place Three.js is used |
 | `src/long-dog-run/index.ts` | Joins rules, renderer, sound and saving |
+| `src/leaderboard/` | Recording and replaying runs, the list of ranked games, and the leaderboard screens |
+| `api/`, `server/` | The [leaderboard](LEADERBOARD.md)'s server and tables |
 | `test/` | Tests that play the game without a browser |
 
 ## How a frame works
 
-`main.ts` passes input to the rules, then calls `update(dt)` and `draw(dt)`. The rules report what happened ("crash", "splash") through one `emit` callback. The renderer reads the rules' fields and never changes them.
+`main.ts` passes input to the game, then calls `update(dt)` and `draw(dt)`. Long Dog Run's rules always move in steps of 1/120 s, so a run can be replayed, and drawing blends between the last two. The rules report what happened ("crash", "splash") through one `emit` callback. The renderer reads the rules' fields and never changes them.
 
 ## The start screen
 

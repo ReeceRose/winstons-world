@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { Sim, type SimEvent } from '../src/long-dog-run/sim.ts'
-import { seeded, think } from './bot.ts'
+import { botRun, seeded, think } from './bot.ts'
 
 const DT = 1 / 60
 function play(seed: number, bot: boolean, metres: number, lesson = false) {
@@ -18,6 +18,13 @@ function play(seed: number, bot: boolean, metres: number, lesson = false) {
 
 test('a decent player can always get far', () => {
   for (let seed = 1; seed <= 40; seed++) assert.ok(play(seed, true, 3000).sim.d >= 3000, `seed ${seed} was not survivable`)
+})
+
+test('a decent player gets as far at the speed the game really runs', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const { sim } = botRun(seed, 3000)
+    assert.ok(sim.d >= 3000, `seed ${seed} was not survivable`)
+  }
 })
 
 test('the first-run lesson can be cleared and covers every move', () => {

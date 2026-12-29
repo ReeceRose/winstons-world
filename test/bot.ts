@@ -1,5 +1,9 @@
 import { LANE } from '../src/long-dog-run/layout.ts'
+import { Recording } from '../src/leaderboard/replay.ts'
+import { DogRun, longDogRun, MOVES, type Move } from '../src/long-dog-run/ranked.ts'
 import type { Sim } from '../src/long-dog-run/sim.ts'
+
+export { seeded } from '../src/leaderboard/replay.ts'
 
 /** A decent player: looks ahead, picks an open lane, and jumps or ducks in time. */
 export function think(r: Sim) {
@@ -30,12 +34,16 @@ export function think(r: Sim) {
   }
 }
 
-export function seeded(seed: number) {
-  let a = seed
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+/** Plays in the game's real steps, recording every input. The bot stops trying after `metres`. */
+export function botRun(seed: number, metres: number, lesson = false, toTheEnd = false) {
+  const rec = new Recording(longDogRun, new DogRun(seed, { lesson })), { sim } = rec.play
+  const press = (move: Move) => rec.input(MOVES.indexOf(move))
+  const hands = Object.assign(Object.create(sim) as Sim, {
+    move: (dir: -1 | 1) => press(dir < 0 ? 'left' : 'right'), jump: () => press('jump'), dive: () => press('dive'),
+  })
+  while (!sim.over && (toTheEnd || sim.d < metres)) {
+    if (rec.steps % 8 === 0 && sim.d < metres) think(hands)
+    rec.step()
   }
+  return { sim, inputs: rec.inputs, steps: rec.steps }
 }

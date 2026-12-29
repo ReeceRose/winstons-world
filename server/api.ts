@@ -1,0 +1,205 @@
+import { createHash, createHmac, randomInt } from 'node:crypto'
+import { listing } from '../src/leaderboard/games.ts'
+import { replay } from '../src/leaderboard/replay.ts'
+import { cleanName } from './names.ts'
+
+export type Query = (sql: string, params: unknown[]) => Promise<Record<string, any>[]>
+export interface Options { query: Query; /** Mixed into hashed IP addresses. */ secret: string }
+
+const MAX_BYTES = 64 * 1024
+const SEED_LIFE = '2 hours'
+/** Old days stay in the database but are never shown. */
+const TODAY = `to_char(now() at time zone 'utc', 'YYYY-MM-DD')`
+/** Requests a minute from one address. Generous, because a household or school can share one. */
+const LIMITS = { runs: 40, scores: 30, boards: 60, name: 10 }
+const PLAYER_SCORES = 15
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const PLAYER = /^[0-9a-f]{64}$/
+
+/** An answer other than success. The page picks its message from `code`. */
+class Refusal extends Error {
+  readonly status: number
+  readonly code: string
+  constructor(status: number, code: string) { super(code); this.status = status; this.code = code }
+}
+
+const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+const json = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
+
+/** Reads the body, giving up as soon as it is too big whatever its headers claim. */
+async function body(request: Request): Promise<Record<string, unknown>> {
+  if (Number(request.headers.get('content-length')) > MAX_BYTES) throw new Refusal(413, 'too-big')
+  const parts: Uint8Array[] = []
+  let size = 0
+  if (request.body) for await (const part of request.body as unknown as AsyncIterable<Uint8Array>) {
+    size += part.byteLength
+    if (size > MAX_BYTES) throw new Refusal(413, 'too-big')
+    parts.push(part)
+  }
+  try {
+    const value = JSON.parse(Buffer.concat(parts).toString('utf8'))
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value
+  } catch { /* Refused below. */ }
+  throw new Refusal(400, 'bad-request')
+}
+
+function player(raw: unknown) {
+  if (typeof raw !== 'string' || !PLAYER.test(raw)) throw new Refusal(400, 'bad-request')
+  return sha(raw)
+}
+function rankedGame(id: unknown) {
+  const found = listing(id)
+  if (!found) throw new Refusal(400, 'bad-request')
+  return found.game
+}
+const isInput = (v: unknown) => Array.isArray(v) && v.length > 0 && v.every((n) => Number.isSafeInteger(n)) && v[0] >= 0
+function goodName(raw: unknown) {
+  const name = cleanName(raw)
+  if (!name) throw new Refusal(400, 'name')
+  return name
+}
+
+export function createApi({ query, secret }: Options) {
+  if (!secret) throw new Error('The leaderboard needs a secret')
+
+  async function limit(key: string, most: number) {
+    const [{ hits }] = await query(
+      `insert into rate_limits values ($1, date_trunc('minute', now()), 1)
+       on conflict (key, window_start) do update set hits = rate_limits.hits + 1 returning hits`, [key])
+    if (hits > most) throw new Refusal(429, 'slow-down')
+  }
+  function limitAddress(request: Request, route: keyof typeof LIMITS) {
+    const ip = request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown'
+    const day = new Date().toISOString().slice(0, 10)
+    return limit(`${route}:${createHmac('sha256', secret).update(`${day} ${ip}`).digest('hex')}`, LIMITS[route])
+  }
+
+  /** The top 50, plus this player's own row wherever it is. */
+  const board = (game: string, period: 'today' | 'all', idHash: string | null) => query(
+    `with ranked as (
+       select row_number() over (order by b.score desc, b.achieved_at, b.player_id)::int as rank,
+         p.name, b.score, b.detail, coalesce(p.id_hash = decode($2, 'hex'), false) as you
+       from bests b join players p on p.id = b.player_id
+       where b.game = $1 and b.period = ${period === 'all' ? `'all'` : TODAY}
+     ) select * from ranked where rank <= 50 or you order by rank`, [game, idHash])
+  async function boards(game: string, idHash: string | null) {
+    const [today, all] = await Promise.all([board(game, 'today', idHash), board(game, 'all', idHash)])
+    return { today, all }
+  }
+  async function placed(game: string, idHash: string, score: number, detail: number) {
+    const { today, all } = await boards(game, idHash)
+    const rank = (rows: Record<string, any>[]) => rows.find((r) => r.you)?.rank ?? null
+    return json({ score, detail, today: rank(today), all: rank(all) })
+  }
+
+  async function startRun(request: Request) {
+    await limitAddress(request, 'runs')
+    const sent = await body(request), game = rankedGame(sent.game), { version, setup } = sent
+    if (version !== game.version) throw new Refusal(409, 'updated')
+    if (typeof setup !== 'number' || !Number.isInteger(setup) || !game.validSetup(setup)) throw new Refusal(400, 'bad-request')
+    const seed = randomInt(2 ** 31 - 1)
+    const [{ id }] = await query(
+      `insert into runs (game, seed, rules_version, setup, expires_at) values ($1, $2, $3, $4, now() + $5::interval) returning id`,
+      [game.id, seed, version, setup, SEED_LIFE])
+    if (randomInt(50) === 0) {
+      await query(`delete from runs where issued_at < now() - interval '2 days'`, [])
+      await query(`delete from rate_limits where window_start < now() - interval '2 days'`, [])
+    }
+    return json({ game: game.id, run: id, seed, setup })
+  }
+
+  async function saveScore(request: Request) {
+    await limitAddress(request, 'scores')
+    const sent = await body(request)
+    const idHash = player(sent.player), name = goodName(sent.name)
+    const { run, inputs } = sent
+    if (typeof run !== 'string' || !UUID.test(run)) throw new Refusal(400, 'bad-request')
+    if (!Array.isArray(inputs) || !inputs.every(isInput)) throw new Refusal(400, 'bad-request')
+    await limit(`player:${idHash}`, PLAYER_SCORES)
+
+    const inputsHash = sha(JSON.stringify(inputs))
+    const find = async () => (await query(
+      `select game, seed, rules_version, setup, used_at is not null as used, expires_at <= now() as expired,
+         extract(epoch from now() - issued_at)::float8 as age, encode(id_hash, 'hex') as id_hash,
+         encode(inputs_hash, 'hex') as inputs_hash, score, detail
+       from runs where id = $1`, [run]))[0]
+    // A phone that lost its signal may send the same run twice. It gets the same answer.
+    const again = (r: Record<string, any>) => {
+      if (r.id_hash !== idHash || r.inputs_hash !== inputsHash) throw new Refusal(409, 'used')
+      return placed(r.game, idHash, r.score, r.detail)
+    }
+    const found = await find()
+    if (!found) throw new Refusal(404, 'no-run')
+    if (found.used) return again(found)
+    if (found.expired) throw new Refusal(410, 'expired')
+    const game = listing(found.game)?.game
+    if (!game || found.rules_version !== game.version) throw new Refusal(409, 'updated')
+
+    const result = replay(game, found.seed, found.setup, inputs)
+    if (!result) throw new Refusal(422, 'bad-run')
+    // More play than there has been time for. Two seconds allows for clocks and rounding.
+    if (result.seconds > found.age + 2) throw new Refusal(422, 'bad-run')
+
+    // One statement, so the seed is used up and the score saved together or not at all.
+    const saved = await query(
+      `with claimed as (
+         update runs set used_at = now(), id_hash = decode($2, 'hex'), inputs_hash = decode($3, 'hex'), score = $4, detail = $5
+         where id = $1 and used_at is null and expires_at > now() returning game
+       ), who as (
+         insert into players (id_hash, name) select decode($2, 'hex'), $6 from claimed
+         on conflict (id_hash) do update set name = excluded.name returning id
+       ), kept as (
+         insert into bests (game, period, player_id, score, detail)
+         select game, period, id, $4, $5 from claimed, who, (values ('all'), (${TODAY})) as periods (period)
+         on conflict (game, period, player_id) do update
+           set score = excluded.score, detail = excluded.detail, achieved_at = excluded.achieved_at
+           where excluded.score > bests.score
+       ) select id from who`,
+      [run, idHash, inputsHash, result.score, result.detail, name])
+    if (!saved.length) {
+      const now = await find()
+      if (now?.used) return again(now)
+      throw new Refusal(410, 'expired')
+    }
+    return placed(game.id, idHash, result.score, result.detail)
+  }
+
+  async function readBoards(request: Request) {
+    await limitAddress(request, 'boards')
+    const id = request.headers.get('x-player')
+    return json(await boards(rankedGame(new URL(request.url).searchParams.get('game')).id, id ? player(id) : null))
+  }
+
+  async function rename(request: Request) {
+    await limitAddress(request, 'name')
+    const sent = await body(request)
+    const idHash = player(sent.player), name = goodName(sent.name)
+    // Adding an email changes the player's ID, so bring their row along unless that email has one.
+    if (sent.previous !== undefined) {
+      await query(
+        `update players set id_hash = decode($1, 'hex') where id_hash = decode($2, 'hex')
+         and not exists (select 1 from players where id_hash = decode($1, 'hex'))`, [idHash, player(sent.previous)])
+    }
+    await query(`update players set name = $2 where id_hash = decode($1, 'hex')`, [idHash, name])
+    return json({ name })
+  }
+
+  const routes: Record<string, (request: Request) => Promise<Response>> = {
+    'POST /api/runs': startRun,
+    'POST /api/scores': saveScore,
+    'GET /api/boards': readBoards,
+    'PUT /api/name': rename,
+  }
+  return async (request: Request): Promise<Response> => {
+    try {
+      const route = routes[`${request.method} ${new URL(request.url).pathname}`]
+      if (!route) throw new Refusal(404, 'not-found')
+      return await route(request)
+    } catch (e) {
+      if (e instanceof Refusal) return json({ error: e.code }, e.status)
+      console.error('Leaderboard error:', e)
+      return json({ error: 'server' }, 500)
+    }
+  }
+}

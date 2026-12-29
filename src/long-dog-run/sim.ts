@@ -38,6 +38,10 @@ export interface SimOptions {
 /**
  * The rules of Long Dog Run. No drawing, sound, storage or browser code in
  * here: it reports what happened through `emit`, and renderers read its fields.
+ *
+ * The leaderboard replays runs on the server, so every browser must get the same
+ * result: use only arithmetic and `this.random`, never Math.sin or its relatives.
+ * If a change could alter a score, raise the version in ranked.ts.
  */
 export class Sim {
   d = 0
@@ -145,10 +149,21 @@ export class Sim {
     }
   }
 
+  /** A Fisher-Yates shuffle. Sorting by random numbers gives different orders in different browsers. */
+  private shuffled() {
+    const lanes = [-1, 0, 1]
+    for (let i = lanes.length - 1; i > 0; i--) {
+      const j = Math.floor(this.random() * (i + 1)), swap = lanes[i]
+      lanes[i] = lanes[j]
+      lanes[j] = swap
+    }
+    return lanes
+  }
+
   private spawn() {
     const hard = Math.min(1, this.d / 1800)
     const z = this.spawnZ
-    const lanes = [-1, 0, 1].sort(() => this.random() - 0.5)
+    const lanes = this.shuffled()
     const small = (): 'jump' | 'duck' => (this.random() < 0.55 ? 'jump' : 'duck')
     const roll = this.random()
     // The lane to come in by, and the lane he ends up in.

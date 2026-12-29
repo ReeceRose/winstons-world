@@ -34,6 +34,8 @@ button.primary:hover { background: #8c3120; }
 }
 #menu { display: grid; gap: 10px; }
 #menu .primary { font-size: 1.6rem; padding: 15px; border-radius: 20px; }
+#start-boards { background: var(--cream); border-radius: 18px; padding: 11px 16px; }
+#start-boards:hover { background: var(--cream-deep); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pair button { background: var(--cream); border-radius: 18px; padding: 11px 16px; text-align: left; }
 .pair button:hover { background: var(--cream-deep); }
@@ -96,6 +98,40 @@ dialog p { margin-top: 6px; line-height: 1.45; }
 .item[aria-pressed='true'], .item[aria-pressed='true']:hover { background: #14724d; color: #fff; }
 .item:disabled { background: #f3e7cc; color: #806a5b; cursor: not-allowed; }
 
+button.link { background: none; padding: 6px; color: #146f7d; text-decoration: underline; text-underline-offset: 3px; }
+.hint { font-size: .9rem; }
+.hint.bad { color: #8c3120; font-weight: 650; }
+#over-rank { margin-top: 14px; }
+/* The first time, the score above is the best score. */
+#over:has(.who) #over-best { display: none; }
+.rank { font-family: var(--display); font-size: 1.7rem; line-height: 1.15; }
+
+.who { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; text-align: left; }
+/* Under 16px, iOS zooms the page in when a box is tapped. */
+.who input {
+  font: inherit; font-size: 1rem; color: inherit; min-width: 0; width: 100%; padding: 11px 16px; border: 2px solid #a08a6c; border-radius: 14px;
+  background: #fffaf0; user-select: text; -webkit-user-select: text; touch-action: manipulation;
+}
+.who input::placeholder { color: #75604f; opacity: 1; }
+.who input:focus-visible { outline: 3px solid var(--collar); outline-offset: 1px; }
+.who button.primary { font-size: 1.05rem; padding: 10px 20px; border-radius: 14px; }
+.who input[type='email'], .who .hint { grid-column: 1 / -1; margin: 0; }
+#player-form { margin-top: 14px; }
+
+#board[open] { display: flex; flex-direction: column; height: min(640px, calc(100dvh - 28px)); overflow: hidden; }
+.tabs { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
+.tabs button { background: var(--cream-deep); padding: 9px 18px; border-radius: 999px; }
+.tabs button[aria-pressed='true'] { background: #14724d; color: #fff; }
+#board-list { flex: 1; min-height: 0; overflow: hidden auto; margin-top: 12px; touch-action: pan-y; overscroll-behavior: contain; }
+#board table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#board td { padding: 8px 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--cream-deep); }
+#board td:first-child { width: 2.6em; font-weight: 650; }
+#board td:nth-child(2) { text-align: left; font-weight: 650; width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#board td span { font-weight: 500; }
+/* Your row stays in view however far you scroll. */
+#board .you td { position: sticky; top: 0; bottom: 0; background: #ffd98a; border-color: #ffd98a; }
+#board .actions { margin-top: 12px; }
+
 @media (min-aspect-ratio: 1/1) {
   #start h1 { left: 5vw; translate: none; top: 9dvh; width: min(40vw, 72dvh); }
   /* Trees sit behind the logo here, so give it a cream edge. */
@@ -113,5 +149,11 @@ dialog p { margin-top: 6px; line-height: 1.45; }
   .item span { font-size: .78rem; }
   #wardrobe .primary { padding: 9px; }
   .big { font-size: 3rem; }
+  dialog { padding: 16px 22px; }
+  .actions { margin-top: 12px; }
+  #over { width: min(560px, calc(100vw - 28px)); }
+  #over .who { grid-template-columns: 1fr 1fr auto; }
+  #over .who input[type='email'] { grid-area: 1 / 2; }
+  #over .who button { grid-area: 1 / 3; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { animation: none; } }

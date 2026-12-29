@@ -6,6 +6,7 @@ He also answers to Winstony, Tony, Tones and Ton.
 
 - [Who Winston is and how to draw him](docs/WINSTON.md)
 - [How Long Dog Run plays](docs/LONG-DOG-RUN.md)
+- [How the leaderboard works](docs/LEADERBOARD.md)
 - [How the code fits together](docs/ARCHITECTURE.md)
 
 ## Development
@@ -14,6 +15,7 @@ He also answers to Winstony, Tony, Tones and Ton.
 npm install
 npm run dev      # play locally
 npm test         # play the rules with a bot, no browser needed
+npm run test:browser # play the leaderboard flow in Chromium and WebKit
 npm run build    # type-check and build to dist/
 ```
 

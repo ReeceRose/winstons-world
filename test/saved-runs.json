@@ -1,0 +1,22 @@
+{
+  "long-dog-run": {
+    "version": 1,
+    "results": [
+      {
+        "score": 5303,
+        "detail": 175,
+        "seconds": 94.875
+      },
+      {
+        "score": 5468,
+        "detail": 163,
+        "seconds": 93.55
+      },
+      {
+        "score": 6581,
+        "detail": 175,
+        "seconds": 104.06666666666666
+      }
+    ]
+  }
+}
