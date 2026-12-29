@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { lookAt } from './scenery'
+import { lookAt } from '../../scenery'
+import { LANE, RAMP, ROOF, VAN } from '../layout'
 import { bake, ball, box, cone, curved, solid, tube, type Part } from './toon'
 
-export const LANE = 2.3
 const SPAN = 144
 
 const leafMats = [0, 1, 2].map(() => curved())
@@ -137,9 +137,6 @@ export class Street {
   dispose() { this.world.clear(); this.drift.geometry.dispose(); this.sun.shadow.map?.dispose() }
 }
 
-export const ROOF = 1.75
-export const RAMP = 4
-export const VAN = 7.5
 
 function vanGeo(color: string) {
   const L = VAN

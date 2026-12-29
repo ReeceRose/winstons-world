@@ -10,10 +10,12 @@ export const ITEMS: Item[] = [
   { id: 'crown', name: 'Crown', slot: 'head', price: 250 },
 ]
 
+export type Outfit = Partial<Record<Slot, string>>
+
 export interface Save {
   treats: number
   owned: string[]
-  worn: Partial<Record<Slot, string>>
+  worn: Outfit
   best: number
   longest: number
   muted: boolean

@@ -1,0 +1,345 @@
+import { LANE, RAMP, ROOF, VAN } from './layout.ts'
+
+const GRAVITY = 25
+const JUMP = 9
+const DUCK_TIME = 0.75
+const BASE_LEN = 1.5
+const PER_SAUSAGE = 0.34
+const MAX_SAUSAGES = 10
+/** A crash costs this many sausages. With none left, the run ends. */
+const CRASH_COST = 3
+
+export type LessonTopic = 'lane' | 'jump' | 'duck' | 'sausage' | 'stream'
+export type SimEvent =
+  | { type: 'jump' | 'bone' | 'zoomies' | 'bonk' | 'crash' | 'splash' | 'over' | 'finished' }
+  | { type: 'sausage'; max: boolean }
+  | { type: 'lost'; sausages: number }
+  | { type: 'lesson'; about: LessonTopic }
+
+export interface Block {
+  kind: 'van' | 'jump' | 'duck'
+  lane: number; z: number; len: number; ramp: boolean; v: number
+  /** 0..1, so a renderer can vary how it looks. */
+  look: number
+  /** Set once it has been knocked away. x, y and z are offsets, spin is in radians. */
+  hit?: { x: number; y: number; z: number; spin: number; vx: number; vy: number }
+}
+export interface Stream { z: number; w: number }
+export interface Pickup { kind: 'bone' | 'sausage' | 'gold'; x: number; y: number; z: number }
+export interface SimOptions {
+  emit?: (e: SimEvent) => void
+  /** Swap in a seeded source to replay the same course. */
+  random?: () => number
+  lesson?: boolean
+  /** Seconds between the last crash and 'finished'. */
+  endDelay?: number
+}
+
+/**
+ * The rules of Long Dog Run. No drawing, sound, storage or browser code in
+ * here: it reports what happened through `emit`, and renderers read its fields.
+ */
+export class Sim {
+  d = 0
+  x = 0
+  h = 0
+  vy = 0
+  lane = 0
+  sausages = 1
+  len = BASE_LEN + PER_SAUSAGE
+  speed = 14
+  duck = 0
+  zoom = 0
+  safe = 0
+  score = 0
+  bones = 0
+  longest = 1
+  over = false
+  blocks: Block[] = []
+  streams: Stream[] = []
+  pickups: Pickup[] = []
+
+  side = 0
+  low = 0
+  t = 0
+  phase = 0
+  shake = 0
+  /** 1 when he has just crashed out, falling to 0 as the ending plays. */
+  ending = 0
+  grounded = true
+
+  private from = 0
+  private jumpBuffer = 0
+  private coyote = 0
+  private spawnZ = 45
+  private lessons: { z: number; about: LessonTopic }[] = []
+  private trail: { d: number; x: number; h: number }[] = [{ d: -20, x: 0, h: 0 }]
+  private emit: (e: SimEvent) => void
+  private random: () => number
+  private endDelay: number
+
+  constructor(o: SimOptions = {}) {
+    this.emit = o.emit ?? (() => {})
+    this.random = o.random ?? Math.random
+    this.endDelay = o.endDelay ?? 1.7
+    if (o.lesson) this.lesson()
+  }
+
+  /** The first run teaches each move once, with room to react. */
+  private lesson() {
+    const say = (z: number, about: LessonTopic) => this.lessons.push({ z, about })
+    say(4, 'lane')
+    this.van(0, 42, false)
+    say(48, 'jump')
+    for (const l of [-1, 0, 1]) this.add('jump', l, 82)
+    say(88, 'duck')
+    for (const l of [-1, 0, 1]) this.add('duck', l, 120)
+    say(126, 'sausage')
+    for (const l of [-1, 0, 1]) this.drop('sausage', l, 142)
+    say(152, 'stream')
+    this.stream(180, 1.5)
+    this.spawnZ = 215
+  }
+
+  // Input
+  move(dir: -1 | 1) {
+    if (this.over) return
+    const to = Math.max(-1, Math.min(1, this.lane + dir))
+    if (to === this.lane) return
+    this.from = this.lane
+    this.lane = to
+  }
+  jump() { if (!this.over) this.jumpBuffer = 0.15 }
+  dive() {
+    if (this.over) return
+    this.duck = DUCK_TIME
+    if (!this.grounded) this.vy = Math.min(this.vy, -15)
+  }
+
+  // Course building
+  private add(kind: 'jump' | 'duck', lane: number, z: number) {
+    this.blocks.push({ kind, lane, z, len: 0.6, ramp: false, v: 0, look: this.random() })
+  }
+  private van(lane: number, z: number, ramp: boolean, v = 0) {
+    this.blocks.push({ kind: 'van', lane, z, len: VAN, ramp, v, look: this.random() })
+  }
+  private stream(z: number, w: number) { this.streams.push({ z, w }) }
+  private drop(kind: Pickup['kind'], lane: number, z: number, y = 0.6) { this.pickups.push({ kind, x: lane * LANE, y, z }) }
+  private row(lane: number, z: number, n: number, y = 0.6) { for (let i = 0; i < n; i++) this.drop('bone', lane, z + i * 1.5, y) }
+
+  private spawn() {
+    const hard = Math.min(1, this.d / 1800)
+    const z = this.spawnZ
+    const lanes = [-1, 0, 1].sort(() => this.random() - 0.5)
+    const small = (): 'jump' | 'duck' => (this.random() < 0.55 ? 'jump' : 'duck')
+    const roll = this.random()
+    let used = 1
+    if (roll < 0.24) {
+      // Vans in one or two lanes, something small in the open one.
+      const two = this.random() < 0.35 + 0.4 * hard
+      this.van(lanes[0], z, false)
+      if (two) this.van(lanes[1], z, false)
+      if (this.random() < 0.3 + hard * 0.4) this.add(small(), lanes[2], z + 4)
+      else this.row(lanes[2], z, 5)
+      used = VAN
+    } else if (roll < 0.44) {
+      // Up the ramp and along the roofs.
+      const n = 2 + Math.floor(this.random() * 2)
+      for (let i = 0; i < n; i++) this.van(lanes[0], z + RAMP + i * (VAN + 0.05), i === 0)
+      this.row(lanes[0], z + RAMP + 1, n * 5 - 2, ROOF + 0.6)
+      if (this.random() < 0.6) this.drop('sausage', lanes[0], z + RAMP + n * VAN - 1.6, ROOF + 0.6)
+      this.add(small(), lanes[1], z + RAMP + 6)
+      if (hard > 0.3) this.van(lanes[2], z + RAMP, false)
+      used = RAMP + n * VAN
+    } else if (roll < 0.6) {
+      this.add('jump', lanes[0], z)
+      for (let i = -2; i <= 2; i++) this.drop('bone', lanes[0], z + 0.3 + i * 1.5, 2 - i * i * 0.3)
+      this.add('duck', lanes[1], z)
+      if (this.random() < 0.3 + hard * 0.5) this.add(small(), lanes[2], z)
+    } else if (roll < 0.74) {
+      const w = 1.4 + this.random() * (1.6 + 1.8 * hard)
+      this.stream(z, w)
+      this.row(lanes[0], z + w + 2, 3)
+      used = w
+    } else if (roll < 0.74 + 0.14 * hard) {
+      // Someone is driving the wrong way.
+      this.van(lanes[0], z + 12, false, -7)
+      this.row(lanes[1], z, 6)
+      used = 22
+    } else {
+      this.row(lanes[0], z, 6)
+      this.add(small(), lanes[1], z + 4)
+      used = 9
+    }
+    const rest = this.speed * (1.15 - 0.3 * hard) + 3
+    const s = this.random()
+    if (s < 0.05 && this.d > 250) this.drop('gold', lanes[2], z + used + rest * 0.5, 0.8)
+    else if (s < 0.5) this.drop('sausage', lanes[Math.floor(this.random() * 3)], z + used + rest * 0.5)
+    this.spawnZ = z + used + rest
+  }
+
+  /** Where the body is, a distance behind the chest. The rear follows the path the front took. */
+  at = (behind: number) => {
+    const goal = this.d - behind
+    for (let i = this.trail.length - 1; i > 0; i--) {
+      const a = this.trail[i - 1], b = this.trail[i]
+      if (a.d <= goal) {
+        const k = b.d === a.d ? 1 : Math.min(1, (goal - a.d) / (b.d - a.d))
+        return { x: a.x + (b.x - a.x) * k, y: a.h + (b.h - a.h) * k }
+      }
+    }
+    return { x: this.trail[0].x, y: this.trail[0].h }
+  }
+
+  /** Height of the surface under a point: road, ramp or van roof. */
+  private floor(x: number, z: number) {
+    let top = 0
+    for (const b of this.blocks) {
+      if (b.kind !== 'van' || b.hit || Math.abs(x - b.lane * LANE) > 1.1) continue
+      if (z >= b.z && z <= b.z + b.len) top = Math.max(top, ROOF)
+      else if (b.ramp && z > b.z - RAMP && z < b.z) top = Math.max(top, (ROOF * (z - b.z + RAMP)) / RAMP)
+    }
+    return top
+  }
+
+  update(dt: number) {
+    this.t += dt
+    this.shake = Math.max(0, this.shake - dt * 3)
+    for (const { hit } of this.blocks) if (hit) {
+      hit.vy -= 26 * dt
+      hit.x += hit.vx * dt; hit.y += hit.vy * dt; hit.z += 14 * dt; hit.spin += dt
+    }
+    if (this.over) {
+      if (this.ending > 0) {
+        this.ending = Math.max(0, this.ending - dt / this.endDelay)
+        if (this.ending === 0) this.emit({ type: 'finished' })
+      }
+      return
+    }
+
+    const base = 14 + 12 * Math.min(1, this.d / 2600)
+    this.zoom = Math.max(0, this.zoom - dt)
+    this.safe = Math.max(0, this.safe - dt)
+    this.duck = Math.max(0, this.duck - dt)
+    this.speed += ((this.zoom > 0 ? base * 1.45 : base) - this.speed) * Math.min(1, dt * 4)
+    this.d += this.speed * dt
+    this.phase += dt * (9 + this.speed * 0.55)
+    this.score += this.speed * dt * (1 + this.sausages * 0.1) * 1.5
+    this.len += (BASE_LEN + this.sausages * PER_SAUSAGE - this.len) * Math.min(1, dt * 7)
+    this.longest = Math.max(this.longest, this.sausages)
+    while (this.lessons.length && this.lessons[0].z < this.d) this.emit({ type: 'lesson', about: this.lessons.shift()!.about })
+
+    // A longer dog takes longer to steer.
+    const before = this.x
+    const rate = LANE / (0.15 + this.sausages * 0.011)
+    this.x += Math.max(-rate * dt, Math.min(rate * dt, this.lane * LANE - this.x))
+    this.side += ((this.x - before) / Math.max(dt, 0.001) - this.side) * Math.min(1, dt * 14)
+
+    const floor = this.floor(this.x, this.d)
+    this.jumpBuffer -= dt
+    this.coyote = this.grounded ? 0.09 : this.coyote - dt
+    if (this.jumpBuffer > 0 && this.coyote > 0) {
+      this.vy = JUMP; this.grounded = false; this.duck = 0
+      this.jumpBuffer = this.coyote = 0
+      this.emit({ type: 'jump' })
+    }
+    if (this.grounded) {
+      if (floor >= this.h - 0.12 && floor - this.h < 0.7) this.h = floor
+      else if (floor < this.h) { this.grounded = false; this.vy = 0 }
+    } else {
+      this.vy -= GRAVITY * dt
+      this.h += this.vy * dt
+      if (this.vy <= 0 && this.h <= floor && floor - this.h < 0.8) { this.h = floor; this.vy = 0; this.grounded = true }
+    }
+    this.low += ((this.duck > 0 && this.grounded ? 1 : 0) - this.low) * Math.min(1, dt * 20)
+    this.trail.push({ d: this.d, x: this.x, h: this.h })
+    while (this.trail.length > 2 && this.trail[1].d < this.d - this.len - 1.5) this.trail.shift()
+
+    while (this.spawnZ < this.d + 115) this.spawn()
+    for (const b of this.blocks) if (b.v && !b.hit && b.z - this.d < 50) b.z += b.v * dt
+    this.collide()
+    this.clean()
+  }
+
+  private collide() {
+    const front = this.d + 0.5, rear = this.d - this.len
+    if (this.h < 0.05 && this.grounded && this.zoom <= 0) {
+      // He only gets wet when both ends are over the water.
+      const s = this.streams.find((s) => rear + 0.1 > s.z && this.d < s.z + s.w)
+      if (s) {
+        this.emit({ type: 'splash' })
+        if (this.safe <= 0) this.mishap(CRASH_COST)
+        if (!this.over) { this.vy = 8; this.grounded = false }
+      }
+    }
+
+    const top = this.h + (this.low > 0.4 ? 0.85 : 1.3)
+    for (const b of this.blocks) {
+      if (b.hit) continue
+      const bx = b.lane * LANE
+      const wide = b.kind === 'van' ? 1.12 : 1.15
+      const nose = Math.abs(this.x - bx) < wide && front > b.z && this.d - 0.3 < b.z + b.len
+      if (!nose) continue
+      if (b.kind === 'van' && this.h > ROOF - 0.5) continue
+      if (b.kind === 'van' && b.ramp && this.h > ROOF - 1 && this.d < b.z + 1) continue
+      if (b.kind === 'jump' && this.h > 0.55) continue
+      if (b.kind === 'duck' && (top < 0.95 || this.h > 2.1)) continue
+
+      if (this.zoom > 0) {
+        this.fling(b); this.score += 25; this.emit({ type: 'bonk' }); continue
+      }
+      // Sliding into the side of a van just bounces him back.
+      const alongside = b.kind === 'van' && this.d > b.z + 1 && this.x !== this.lane * LANE
+      if (alongside) {
+        const back = this.from
+        this.from = this.lane; this.lane = back
+        if (this.safe <= 0) { this.safe = 0.7; this.shake = 0.6; this.emit({ type: 'bonk' }); if (this.sausages > 0) this.mishap(1) }
+        continue
+      }
+      if (this.safe > 0) continue
+      this.fling(b)
+      this.emit({ type: 'crash' })
+      this.mishap(CRASH_COST)
+      if (this.over) return
+    }
+
+    this.pickups = this.pickups.filter((p) => {
+      const got = Math.abs(p.z - this.d - 0.2) < 0.85 && Math.abs(p.x - this.x) < 1.05 && Math.abs(p.y - this.h - 0.6) < 0.95
+      if (!got) return true
+      if (p.kind === 'bone') { this.bones++; this.score += 2; this.emit({ type: 'bone' }) }
+      else if (p.kind === 'gold') { this.zoom = 5; this.emit({ type: 'zoomies' }) }
+      else {
+        const max = this.sausages >= MAX_SAUSAGES
+        this.score += max ? 50 : 10
+        if (!max) this.sausages++
+        this.emit({ type: 'sausage', max })
+      }
+      return false
+    })
+  }
+
+  private fling(b: Block) { b.hit = { x: 0, y: 0, z: 0, spin: 0, vx: (this.random() < 0.5 ? -1 : 1) * 7, vy: 11 } }
+
+  private mishap(cost: number) {
+    this.shake = Math.max(this.shake, 0.8)
+    if (this.sausages === 0) {
+      this.over = true
+      this.ending = 1
+      this.emit({ type: 'over' })
+      return
+    }
+    const lost = Math.min(cost, this.sausages)
+    this.sausages -= lost
+    this.safe = Math.max(this.safe, cost === 1 ? 0.7 : 1.5)
+    this.emit({ type: 'lost', sausages: lost })
+  }
+
+  private clean() {
+    const gone = this.d - 14
+    this.blocks = this.blocks.filter((b) => b.z + b.len > gone)
+    this.streams = this.streams.filter((s) => s.z + s.w > gone)
+    this.pickups = this.pickups.filter((p) => p.z > gone)
+  }
+
+  lengthCm(n = this.sausages) { return 55 + n * 12 }
+}

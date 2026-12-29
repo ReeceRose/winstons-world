@@ -1,4 +1,4 @@
-import type { Save } from './save'
+import type { Outfit } from './save'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -27,7 +27,7 @@ export interface Pose {
   /** 0 upright, 1 flat to the floor. */
   low?: number
   t: number
-  worn?: Save['worn']
+  worn?: Outfit
   dir?: 1 | -1
   scale?: number
   happy?: boolean
@@ -231,22 +231,17 @@ function drawHead(c: Ctx, p: Pose, chest: { x: number; y: number }, low: number)
   c.translate(hx, hy)
   c.rotate(Math.max(-0.28, Math.min(0.3, -vy / 2600)) - low * 0.04)
 
-  // The mohawk.
   const blow = run * 9 + Math.sin(t * 5) * 1.6
-  for (const [layer, color] of [[0, '#8f5632'], [1, '#c47b3f'], [2, '#eab163']] as const) {
-    c.fillStyle = color
-    for (let i = 0; i < 6; i++) {
-      const x = -14 + i * 4
-      const h = [19, 28, 34, 32, 25, 15][i] * (1 - layer * 0.19)
-      const w = 5 - layer * 1.35
-      const tip = x - blow - 7 + i * 2.6
-      c.beginPath()
-      c.moveTo(x - w, -11)
-      c.quadraticCurveTo(x - w - 1, -14 - h * 0.5, tip, -14 - h)
-      c.quadraticCurveTo(x + w * 0.6, -15 - h * 0.35, x + w, -11)
-      c.fill()
-    }
-  }
+  // A small wispy tuft, not spikes. See docs/WINSTON.md.
+  ;([[-9, 10, -4], [-5, 15, -2], [-1, 18, 3], [3, 14, 6], [6, 9, 7]] as const).forEach(([x, h, flop], i) => {
+    c.fillStyle = ['#8a5638', '#b37a48', '#cd9a63', '#a86f42', '#8a5638'][i]
+    const tip = x + flop - blow * 0.6
+    c.beginPath()
+    c.moveTo(x - 3.2, -13)
+    c.quadraticCurveTo(x - 4, -17 - h * 0.5, tip, -16 - h)
+    c.quadraticCurveTo(x + 1.5, -17 - h * 0.4, x + 3.2, -13)
+    c.fill()
+  })
 
   // Skull and muzzle.
   c.fillStyle = FUR

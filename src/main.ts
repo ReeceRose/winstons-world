@@ -3,7 +3,7 @@ import '@fontsource-variable/figtree/wght.css'
 import './style.css'
 import { sfx, unlockAudio } from './audio'
 import { Hub, type Place } from './hub'
-import type { Result, Run } from './run'
+import type { LongDogRun, Result } from './long-dog-run'
 import { ITEMS, persist, save, type Item } from './save'
 import { drawWinston } from './winston'
 
@@ -25,12 +25,12 @@ function resize() {
   canvas.height = h * dpr
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0)
 }
-let run: Run | undefined
+let run: LongDogRun | undefined
 addEventListener('resize', () => { resize(); run?.resize() })
 resize()
 
 // The 3D engine is most of the download, so the garden loads without it.
-const loadRun = () => import('./run')
+const loadRun = () => import('./long-dog-run')
 let paused = false
 const held = new Set<string>()
 
@@ -65,13 +65,13 @@ async function startRun() {
   starting = true
   $('prompt-go').textContent = $('start-play').textContent = 'Loading…'
   try {
-    const { Run } = await loadRun()
+    const { LongDogRun } = await loadRun()
     for (const d of document.querySelectorAll('dialog')) d.close()
     held.clear()
     paused = false
     run?.dispose()
     show('toast', false)
-    run = new Run($<HTMLCanvasElement>('gl'), { over: showResult, say }, touch, calm)
+    run = new LongDogRun({ canvas: $<HTMLCanvasElement>('gl'), touch, calm, onOver: showResult, say })
     document.body.dataset.scene = 'run'
     sfx.bark()
     ;(document.activeElement as HTMLElement | null)?.blur()
@@ -121,7 +121,7 @@ function showResult(r: Result) {
 }
 
 function setPaused(on: boolean) {
-  if (!run || run.over || paused === on) return
+  if (!run || run.sim.over || paused === on) return
   paused = on
   held.clear()
   const d = $<HTMLDialogElement>('pause')
@@ -211,10 +211,10 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return
   held.add(e.code)
   if (run) {
-    if (JUMP_KEYS.includes(e.code)) run.jump()
-    if (LOW_KEYS.includes(e.code)) run.dive()
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') run.move(-1)
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') run.move(1)
+    if (JUMP_KEYS.includes(e.code)) run.sim.jump()
+    if (LOW_KEYS.includes(e.code)) run.sim.dive()
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') run.sim.move(-1)
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') run.sim.move(1)
     if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); setPaused(true) }
   } else if (document.body.dataset.scene === 'start') {
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); void startRun() }
@@ -237,9 +237,9 @@ gl.addEventListener('pointermove', (e) => {
   if (!swipe || !run || paused || e.pointerId !== swipe.id) return
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return
-  if (Math.abs(dx) > Math.abs(dy)) run.move(dx > 0 ? 1 : -1)
-  else if (dy < 0) run.jump()
-  else run.dive()
+  if (Math.abs(dx) > Math.abs(dy)) run.sim.move(dx > 0 ? 1 : -1)
+  else if (dy < 0) run.sim.jump()
+  else run.sim.dive()
   // Measure the next move from here, so moves chain without lifting the finger.
   swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
 })
@@ -262,9 +262,9 @@ function frame(now: number) {
   if (run) {
     if (!paused) run.update(dt)
     run.draw(paused ? 0 : dt)
-    $('hud-score').textContent = Math.floor(run.score).toLocaleString()
-    $('hud-len').textContent = `${run.lengthCm()} cm`
-    $('hud-bones').textContent = String(run.bones)
+    $('hud-score').textContent = Math.floor(run.sim.score).toLocaleString()
+    $('hud-len').textContent = `${run.sim.lengthCm()} cm`
+    $('hud-bones').textContent = String(run.sim.bones)
   } else {
     const down = (...k: string[]) => (k.some((c) => held.has(c)) ? 1 : 0)
     const open = !!document.querySelector('dialog[open]') || document.body.dataset.scene === 'start'

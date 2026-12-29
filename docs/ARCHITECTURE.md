@@ -1,5 +1,39 @@
 # Architecture
 
-A static site: TypeScript built by Vite, with no server. `src/main.ts` owns the screens and input, `src/hub.ts` is the 2D garden, and `src/run.ts` is Long Dog Run, drawn with Three.js.
+A static site: TypeScript built by Vite, with no server. Progress is stored in the player's browser.
 
-Progress is stored in the player's browser by `src/save.ts`.
+| Path | Job |
+| --- | --- |
+| `src/main.ts` | Screens, dialogs, keyboard and swipe input |
+| `src/hub.ts`, `src/scenery.ts`, `src/winston.ts` | The 2D garden, drawn with plain canvas and no library |
+| `src/save.ts`, `src/audio.ts` | Saved progress and outfits, and synthesised sounds |
+| `src/long-dog-run/sim.ts` | The rules. No drawing, sound, storage or browser code |
+| `src/long-dog-run/view.ts` | What the game needs from a renderer |
+| `src/long-dog-run/three/` | The Three.js renderer, and the only place Three.js is used |
+| `src/long-dog-run/index.ts` | Joins rules, renderer, sound and saving |
+| `test/` | Tests that play the game without a browser |
+
+## How a frame works
+
+`main.ts` passes input to the rules, then calls `update(dt)` and `draw(dt)`. The rules report what happened ("crash", "splash") through one `emit` callback. The renderer reads the rules' fields and never changes them.
+
+## Why Three.js
+
+It is the most widely used 3D library on the web and is released often, so help, examples and fixes are easy to find. Checked in December 2026:
+
+- **Babylon.js** and **PlayCanvas** are fuller game engines, with physics and editors this game does not need.
+- **React Three Fiber** is Three.js inside React. It adds a layer without helping a small arcade game.
+- **Three.js's WebGPU renderer** is worth another look if we want realistic fur. The curved road in `three/toon.ts` would need rewriting for it.
+
+## Swapping the 3D library
+
+1. Make a folder beside `three/` that exports a `createView` matching `CreateView` in `view.ts`.
+2. Change the `createView` import in `long-dog-run/index.ts`.
+
+The rules, input, sound, saving and tests stay as they are. The 3D models are built in code with Three.js, so they would need rebuilding. That is the bulk of the work.
+
+## Adding a game
+
+1. Make a folder like `src/long-dog-run/`, with the rules separate from the drawing.
+2. Give its entry in `PLACES` (`src/hub.ts`) an `action`, and open it from `enter()` in `main.ts`.
+3. Test the rules in `test/`. A bot that plays many seeded runs is a good way to prove a course is fair.

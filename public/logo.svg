@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 -52 480 718" role="img" aria-label="Winston, a chocolate and tan dachshund with a big mohawk">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 64 480 612" role="img" aria-label="Winston, a chocolate and tan dachshund with a wispy little mohawk">
   <defs>
-    <linearGradient id="hawk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2b765"/><stop offset=".55" stop-color="#cf8241"/><stop offset="1" stop-color="#7d4a2e"/></linearGradient>
+    <linearGradient id="hawk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a86e"/><stop offset=".5" stop-color="#a96f43"/><stop offset="1" stop-color="#5e3726"/></linearGradient>
     <linearGradient id="ear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3425"/><stop offset="1" stop-color="#a26a43"/></linearGradient>
-    <path id="mohawk" d="M232 232Q180 176 158 96Q206 122 226 152Q206 84 214 22Q256 66 270 112Q272 44 304 -8Q336 48 328 112Q352 60 394 26Q398 92 370 154Q398 124 444 102Q426 178 368 232Z"/>
+    <path id="mohawk" d="M254 212C246 188 242 164 252 142C258 156 264 164 272 170C268 146 274 124 294 104C295 122 299 134 306 144C316 126 334 116 356 116C342 130 337 144 338 158C348 151 359 149 372 152C355 166 350 188 344 212Z"/>
     <path id="skull" d="M300 192C372 192 414 240 414 310C414 352 398 382 386 414C372 474 342 508 300 508C258 508 228 474 214 414C202 382 186 352 186 310C186 240 228 192 300 192Z"/>
     <path id="lug" d="M388 258C434 234 474 284 478 346C481 400 508 440 499 500C494 540 510 562 494 600C478 586 468 594 456 612C444 594 428 596 414 608C410 588 396 582 380 586C398 540 372 502 386 456C398 412 408 380 398 340C392 310 380 284 388 258Z"/>
     <path id="chest" d="M222 470L206 598Q250 652 300 654Q350 652 394 598L378 470Z"/>
@@ -17,8 +17,9 @@
     <path d="M216 530Q300 576 384 530L387 560Q300 606 213 560Z" fill="#1c94a6"/>
     <circle cx="300" cy="596" r="20" fill="#f3c035"/>
     <use href="#mohawk" fill="url(#hawk)"/>
-    <g fill="none" stroke="#7d4a2e" stroke-width="6"><path d="M250 204Q222 170 204 136M272 196Q250 140 243 92M300 192V70M328 196Q352 140 367 92M350 204Q380 168 402 142"/></g>
-    <g fill="none" stroke="#ffd994" stroke-width="5"><path d="M286 150Q286 90 300 40M233 118Q226 86 228 62M346 124Q360 88 378 64"/></g>
+    <path d="M266 200Q256 176 256 160M286 198Q276 160 288 126M306 196Q306 150 334 126M326 200Q328 174 350 160" fill="none" stroke="#7d4a2e" stroke-width="5"/>
+    <path d="M277 184Q272 160 282 138M314 180Q316 152 336 134" fill="none" stroke="#efc48c" stroke-width="4"/>
+    <path d="M262 150Q252 132 236 126M310 122Q318 100 338 94M348 140Q364 130 382 134" fill="none" stroke="#8a5638" stroke-width="5"/>
     <use href="#skull" fill="#4b2d22"/>
   </g>
   <g id="cheek"><path d="M392 344C362 344 342 366 338 402L334 470L300 503C348 504 368 470 381 414C392 386 402 366 404 342Z" fill="#c47b3f"/></g>

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Save } from './save'
+import type { Outfit } from '../../save'
 import { bake, ball, box, cone, curved, solid, tube, type Part } from './toon'
 
 const FUR = '#5a3527', FUR_LIGHT = '#855539', TAN = '#c47b3f', PALE = '#cda981', WHITE = '#efe0cb'
@@ -30,7 +30,7 @@ export class Dog {
   private tail = new THREE.Group()
   private cape?: THREE.Mesh
 
-  constructor(worn: Save['worn']) {
+  constructor(worn: Outfit) {
     this.body = this.makeBody(worn.body)
     this.group.add(this.body)
     for (let i = 0; i < 4; i++) {
@@ -116,13 +116,20 @@ export class Dog {
     }
     this.head.add(solid(bake(parts)))
 
-    // The mohawk: a crest of overlapping locks, tall in the middle and fanned out so it reads from behind.
-    const locks: Part[] = []
-    for (let row = 0; row < 5; row++) for (let l = -1; l <= 1; l++) {
-      const h = (0.62 - Math.abs(row - 2) * 0.08) * (l ? 0.8 : 1)
-      const tilt = -l * 0.42, back = 0.1 + row * 0.13
-      locks.push({ g: cone(0.085, h, 7).translate(0, h / 2, 0), c: l ? '#c07a42' : row % 2 ? '#e0a058' : '#efb768', s: [1, 1, 1.15], p: [l * 0.055, -0.03 - Math.abs(row - 1.6) * 0.012, -0.15 + row * 0.085], r: [back, 0, tilt] })
+    // The mohawk: a small wispy tuft that flops to one side. See docs/WINSTON.md.
+    const wisp = (h: number, flop: number) => {
+      const g = new THREE.ConeGeometry(0.036, h, 6, 5).translate(0, h / 2, 0)
+      const v = g.attributes.position as THREE.BufferAttribute
+      for (let i = 0; i < v.count; i++) { const k = (v.getY(i) / h) ** 2; v.setX(i, v.getX(i) + flop * k); v.setZ(i, v.getZ(i) + 0.07 * k) }
+      g.computeVertexNormals()
+      return g
     }
+    const locks: Part[] = [
+      // height, flop, x, z, sideways lean
+      [0.2, -0.05, -0.05, -0.12, 0.3], [0.26, 0.05, 0, -0.13, 0.05], [0.21, 0.1, 0.05, -0.11, -0.25],
+      [0.29, -0.03, -0.035, -0.05, 0.18], [0.33, 0.1, 0.015, -0.05, -0.05], [0.25, 0.13, 0.055, -0.04, -0.35],
+      [0.24, -0.07, -0.04, 0.02, 0.28], [0.28, 0.09, 0.02, 0.02, -0.12], [0.18, 0.08, 0.04, 0.08, -0.25],
+    ].map(([h, flop, x, z, lean], i) => ({ g: wisp(h, flop), c: ['#8a5638', '#b37a48', '#cd9a63'][i % 3], p: [x, -0.02, z], r: [0.12 + z, 0, lean] }))
     this.hawk.add(solid(bake(locks)))
     this.hawk.position.y = 0.3
     this.head.add(this.hawk)

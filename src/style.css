@@ -27,7 +27,7 @@ button.primary:hover { background: #8c3120; }
 
 #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; }
 .lockup { display: flex; flex-direction: column; align-items: center; }
-.lockup img { height: min(56dvh, 118vw); display: block; transform-origin: 50% 90%; animation: nod 4s ease-in-out infinite; }
+.lockup img { height: min(52dvh, 106vw); display: block; transform-origin: 50% 90%; animation: nod 4s ease-in-out infinite; }
 .lockup h1 {
   --size: min(15vw, 13dvh); font-size: var(--size); line-height: .86; margin-top: calc(var(--size) * -.72); text-align: center; position: relative;
   color: var(--cream); -webkit-text-stroke: calc(var(--size) * .17) var(--fur); paint-order: stroke fill;
