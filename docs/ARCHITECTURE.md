@@ -5,8 +5,8 @@ A static site: TypeScript built by Vite, with no server. Progress is stored in t
 | Path | Job |
 | --- | --- |
 | `src/main.ts` | Screens, dialogs, keyboard and swipe input |
-| `src/hub.ts`, `src/scenery.ts`, `src/winston.ts` | The 2D garden, drawn with plain canvas and no library |
-| `src/save.ts`, `src/audio.ts` | Saved progress and outfits, and synthesised sounds |
+| `src/hub.ts` | The garden's rules: where Winston is and what he is next to |
+| `src/save.ts`, `src/audio.ts` | Saved progress and outfits, and synthesised sounds and music |
 | `src/long-dog-run/sim.ts` | The rules. No drawing, sound, storage or browser code |
 | `src/long-dog-run/view.ts` | What the game needs from a renderer |
 | `src/long-dog-run/three/` | The Three.js renderer, and the only place Three.js is used |
@@ -23,9 +23,13 @@ The start screen is the game itself. One `LongDogRun` lives for the whole visit:
 
 ## Two Winstons
 
-`three/dog.ts` builds the same dog at two levels of detail. The start screen and crash close-up use `hero`, with hundreds of sculpted locks of hair and richer shading. Runs use `game`, with clean, simple shapes that read well at speed. The view swaps them while the camera is moving and he is small on screen.
+`three/dog.ts` builds the same dog at two levels of detail. The start screen, garden and crash close-up use `hero`, with hundreds of sculpted locks of hair and richer shading. Runs use `game`, with clean, simple shapes that read well at speed. The view swaps them while the camera is moving and he is small on screen.
 
 We tried a strand-by-strand fur effect. It looked scruffy and hid his likeness, so it was removed.
+
+## Themes
+
+`three/sky.ts` sets the light for each stretch and blends between them. `three/town.ts` and `three/props.ts` hold three versions of everything, in the order autumn, dusk, snow. Each thing picks its version from where it stands on the street, so new scenery appears in the distance and moves towards you.
 
 ## Why Three.js
 
@@ -37,8 +41,8 @@ It is the most widely used 3D library on the web and is released often, so help,
 
 ## Swapping the 3D library
 
-1. Make a folder beside `three/` that exports a `createView` matching `CreateView` in `view.ts`.
-2. Change the `createView` import in `long-dog-run/index.ts`.
+1. Make a folder beside `three/` that exports a `createView` matching `CreateView` in `view.ts`, and a garden matching `GardenView` in `src/hub.ts`.
+2. Change those two imports in `long-dog-run/index.ts`.
 
 The rules, input, sound, saving and tests stay as they are. The 3D models are built in code with Three.js, so they would need rebuilding. That is the bulk of the work.
 

@@ -1,34 +1,19 @@
 import '@fontsource/bagel-fat-one/latin.css'
 import '@fontsource-variable/figtree/wght.css'
 import './style.css'
-import { sfx, unlockAudio } from './audio'
+import { music, sfx, unlockAudio } from './audio'
 import { Hub, type Place } from './hub'
 import type { LongDogRun, Result } from './long-dog-run'
 import { ITEMS, persist, save, type Item } from './save'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const canvas = $<HTMLCanvasElement>('game')
-const ctx = canvas.getContext('2d')!
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const touch = matchMedia('(pointer: coarse)').matches
 
-let W = 960, H = 540, gy = 400, scale = 1
-function resize() {
-  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2)
-  // Phones held upright see less of the garden, so Winston stays a good size.
-  W = Math.max(500, (560 * w) / h)
-  scale = w / W
-  H = h / scale
-  gy = H * (H > W ? 0.66 : 0.74)
-  canvas.width = w * dpr
-  canvas.height = h * dpr
-  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0)
-}
 /** Loaded once the 3D engine arrives, then kept for the whole visit. */
 let run: LongDogRun | undefined
 const scene = () => document.body.dataset.scene
-addEventListener('resize', () => { resize(); run?.resize() })
-resize()
+addEventListener('resize', () => run?.resize())
 
 // The 3D engine is most of the download, so the logo and buttons show first.
 let loading: Promise<LongDogRun> | undefined
@@ -77,6 +62,7 @@ async function startRun() {
     const game = await loadRun()
     closeAll()
     show('toast', false)
+    game.resize()
     game.start()
     document.body.dataset.scene = 'run'
     sfx.bark()
@@ -113,14 +99,22 @@ function goHome() {
   closeAll()
   show('toast', false)
   run?.goHome()
+  run?.resize()
   document.body.dataset.scene = 'start'
   refresh()
 }
 
-function goGarden() {
-  closeAll()
-  document.body.dataset.scene = 'hub'
-  refresh()
+async function goGarden() {
+  try {
+    const { garden } = await loadRun()
+    closeAll()
+    garden.open()
+    document.body.dataset.scene = 'hub'
+    refresh()
+  } catch (e) {
+    console.error(e)
+    say('The garden didn’t load. Check your connection, or try another browser.', true)
+  }
 }
 
 let last: Result | undefined
@@ -139,6 +133,8 @@ function setPaused(on: boolean) {
   if (!run || scene() !== 'run' || run.sim.over || paused === on) return
   paused = on
   held.clear()
+  if (on) music.stop()
+  else music.start()
   const d = $<HTMLDialogElement>('pause')
   if (on) d.showModal()
   else d.close()
@@ -208,7 +204,7 @@ async function share() {
 
 $('prompt-go').onclick = () => hub.near && enter(hub.near)
 $('start-play').onclick = () => void startRun()
-$('start-garden').onclick = goGarden
+$('start-garden').onclick = () => void goGarden()
 $('start-wardrobe').onclick = openWardrobe
 $('home-logo').onclick = goHome
 $('again').onclick = () => void startRun()
@@ -247,12 +243,12 @@ addEventListener('keydown', (e) => {
   }
 })
 addEventListener('keyup', (e) => held.delete(e.code))
-canvas.addEventListener('pointerdown', (e) => { if (scene() === 'hub') hub.tap(e.clientX / scale) })
 
 // Swipes fire as soon as the finger has moved far enough, not when it lifts.
 const gl = $('gl')
 let swipe: { id: number; x: number; y: number } | undefined
 gl.addEventListener('pointerdown', (e) => {
+  if (scene() === 'hub') { if (run) hub.walkTo(run.garden.pick(e.clientX, e.clientY)); return }
   gl.setPointerCapture(e.pointerId)
   swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
 })
@@ -275,10 +271,10 @@ let prev = performance.now()
 function frame(now: number) {
   const dt = Math.min(0.033, Math.max(0, (now - prev) / 1000))
   prev = now
-  if (scene() === 'hub') {
+  if (scene() === 'hub' && run) {
     const down = (...k: string[]) => (k.some((c) => held.has(c)) ? 1 : 0)
     hub.update(dt, down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA'))
-    hub.draw(ctx, W, H, gy)
+    run.garden.draw(hub, save.best, dt)
   } else if (run) {
     if (!paused) run.update(dt)
     run.draw(paused ? 0 : dt)
@@ -294,8 +290,8 @@ function frame(now: number) {
 }
 
 refresh()
-// Canvas text can't trigger a font load by itself.
-void document.fonts.load('20px "Bagel Fat One"').finally(() => requestAnimationFrame(frame))
-void loadRun().catch(() => {})
+requestAnimationFrame(frame)
+// Text painted on 3D signs can't trigger a font load by itself.
+void document.fonts.load('20px "Bagel Fat One"').finally(() => loadRun().catch(() => {}))
 
 if (import.meta.env.DEV) Object.assign(window, { dev: { save, hub, startRun, get run() { return run } } })

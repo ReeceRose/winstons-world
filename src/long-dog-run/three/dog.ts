@@ -4,7 +4,7 @@ import { ease, lock, loft, sculpt, type Clay, type V3 } from './sculpt'
 import { bake, ball, bend, box, cone, curved, solid, tube, type Part } from './toon'
 
 const FUR = '#3f2b2a', FUR_TOP = '#48322f', FUR_LIGHT = '#694a42', EAR_TIP = '#86604f', TAN = '#ae7450', PALE = '#cda88c', WHITE = '#f1e4d6'
-const RINGS = 64, SIDES = 28
+const RINGS = 64, SIDES = 28, BUN = 48, MUSTARD = 170
 
 /** The start screen gets sculpted hair and richer shading. Runs use the same dog, kept simple. */
 export type Detail = 'hero' | 'game'
@@ -23,6 +23,8 @@ export interface DogPose {
   t: number
   /** 0 looks ahead, 1 looks round at the camera. */
   pose: number
+  /** Which way he looks round when posing: 1 is his right, -1 his left. */
+  glance?: number
   bandana: boolean
   /** How far he has run since he last ducked, and how far a roll takes. */
   rolled: number
@@ -40,6 +42,8 @@ export class Dog {
   private tail = new THREE.Group()
   private bandana: THREE.Mesh
   private cape?: THREE.Mesh
+  /** Two halves of a hot dog bun, and the mustard down his back. */
+  private bun?: THREE.BufferGeometry[]
   private skirt?: THREE.Mesh
   private coat: THREE.Material
   private hero: boolean
@@ -47,7 +51,7 @@ export class Dog {
 
   constructor(worn: Outfit, detail: Detail) {
     this.hero = detail === 'hero'
-    this.bare = worn.body !== 'jumper' && worn.body !== 'raincoat'
+    this.bare = !worn.body || worn.body === 'cape'
     this.coat = this.hero ? heroCoat : gameCoat
     this.body = bodyGeometry(worn.body)
     this.group.add(this.mesh(this.body))
@@ -83,6 +87,15 @@ export class Dog {
     ]), curved({ vertexColors: true, side: THREE.DoubleSide }))
     this.group.add(this.bandana)
 
+    if (worn.body === 'hotdog') {
+      const crust = (_: number, a: number) => mix('#c97b34', '#eaa957', ease(-0.5, 0.9, Math.cos(a)))
+      this.bun = [
+        tubeGeometry(BUN, 18, (i, a) => (Math.sin(a) > 0.35 ? mix('#f9e2b0', '#eaa957', ease(0.6, 1, Math.cos(a))) : crust(i, a))),
+        tubeGeometry(BUN, 18, (i, a) => (Math.sin(a) < -0.35 ? mix('#f9e2b0', '#eaa957', ease(0.6, 1, Math.cos(a))) : crust(i, a))),
+        tubeGeometry(MUSTARD, 7, () => new THREE.Color('#ffc928')),
+      ]
+      for (const g of this.bun) this.group.add(this.mesh(g))
+    }
     if (worn.body === 'cape') {
       this.cape = solid(new THREE.PlaneGeometry(1, 1, 6, 14), curved({ color: '#c93434', side: THREE.DoubleSide }))
       this.cape.frustumCulled = false
@@ -172,6 +185,10 @@ export class Dog {
     }
     // Teal collar, snug on his neck, with a tag.
     extra.push({ g: new THREE.TorusGeometry(0.202, 0.027, 14, 48), c: '#1f93a6', r: [Math.PI / 2 - 0.22, 0, 0], p: [0, -0.22, 0.155] }, { g: tube(0.042, 0.042, 0.016, 26), c: '#f3c035', r: [Math.PI / 2 - 0.1, 0, 0], p: [0, -0.3, -0.06] })
+    if (hat === 'santa') {
+      extra.push({ g: new THREE.TorusGeometry(0.17, 0.055, 10, 26), c: '#ffffff', r: [Math.PI / 2 - 0.12, 0, 0], p: [0, 0.225, 0.05] }, { g: cone(0.17, 0.34, 22), c: '#d02f33', r: [0.18, 0, -0.12], p: [0.02, 0.38, 0.07] },
+        { g: cone(0.085, 0.26, 16), c: '#d02f33', r: [0.5, 0, -1.5], p: [0.13, 0.49, 0.12] }, { g: ball(0.07, 14), c: '#ffffff', p: [0.27, 0.48, 0.16] })
+    }
     if (hat === 'party') extra.push({ g: cone(0.15, 0.4, 20), c: '#e8536f', p: [0.13, 0.36, 0.05], r: [0, 0, -0.4] }, { g: ball(0.06), c: '#ffe08a', p: [0.215, 0.555, 0.05] })
     if (hat === 'crown') {
       extra.push({ g: tube(0.2, 0.18, 0.1, 20), c: '#f3c035', p: [0, 0.25, 0.05] })
@@ -224,9 +241,9 @@ export class Dog {
     const roll = (b: number) => { const k = Math.min(1, Math.max(0, (p.rolled - b * 0.75) / p.rollLength)); return k * k * (3 - 2 * k) * Math.PI * 2 }
     const pos = this.body.attributes.position as THREE.BufferAttribute, nor = this.body.attributes.normal as THREE.BufferAttribute
     const start = -0.24, full = len + 0.5
-    const fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
-    for (let i = 0; i <= RINGS; i++) {
-      const b = start + ringAt(i) * full
+    const fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), centre = new THREE.Vector3(), across = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
+    /** Shape and direction of the body a distance behind his chest. */
+    const frame = (b: number) => {
       const q = spine(b), n = spine(b + 0.12)
       fwd.set(n.x - q.x, n.y - q.y, 0.12).normalize()
       right.crossVectors(Y, fwd).normalize()
@@ -236,7 +253,11 @@ export class Dog {
       // Deep chest, narrow waist, rounded rump.
       const e = Math.min(1, Math.min(b - start, start + full - b) / 0.32), cap = Math.sqrt(Math.max(0, 1 - (1 - e) ** 2))
       const chest = Math.exp(-(((b - 0.12) / 0.34) ** 2)), rump = Math.exp(-(((b - len) / 0.26) ** 2))
-      const w = cap * (0.245 + chest * 0.045 + rump * 0.035), h = cap * (0.255 + chest * 0.06 + rump * 0.03), drop = -chest * 0.035
+      return { q, cap, w: cap * (0.245 + chest * 0.045 + rump * 0.035), h: cap * (0.255 + chest * 0.06 + rump * 0.03), drop: -chest * 0.035 }
+    }
+    for (let i = 0; i <= RINGS; i++) {
+      const b = start + ringAt(i) * full
+      const { q, cap, w, h, drop } = frame(b)
       const slope = cap < 0.98 ? (b < len / 2 ? -1 : 1) * Math.sqrt(1 - cap * cap) : 0
       for (let j = 0; j <= SIDES; j++) {
         const a = (j / SIDES) * Math.PI * 2, sx = Math.sin(a), k = i * (SIDES + 1) + j
@@ -249,6 +270,26 @@ export class Dog {
       }
     }
     pos.needsUpdate = nor.needsUpdate = true
+
+    if (this.bun) {
+      const [left, other, mustard] = this.bun
+      const from = 0.02, long = len + 0.1
+      for (let i = 0; i <= BUN; i++) {
+        const b = from + ringAt(i, BUN) * long, { q } = frame(b)
+        const e = Math.min(1, Math.min(b - from, from + long - b) / 0.34), cap = Math.sqrt(Math.max(0, 1 - (1 - e) ** 2)), slope = (b < len / 2 ? -1 : 1) * Math.sqrt(1 - cap * cap)
+        for (const [g, side] of [[left, -1], [other, 1]] as const) {
+          centre.set(q.x, q.y, q.z).addScaledVector(right, side * 0.29).addScaledVector(up, -0.07)
+          ring(g, i, 18, centre, right, up, 0.155 * cap, 0.275 * cap, fwd, slope)
+        }
+      }
+      const wave = 11
+      for (let i = 0; i <= MUSTARD; i++) {
+        const u = i / MUSTARD, b = 0.12 + u * (len - 0.2), { q, h, drop } = frame(b), x = Math.sin(b * wave) * 0.1, lean = Math.cos(b * wave) * wave * 0.1
+        centre.set(q.x, q.y + drop, q.z).addScaledVector(right, x).addScaledVector(up, h * Math.sqrt(1 - (x / 0.26) ** 2) + 0.018)
+        const fat = 0.036 * Math.sqrt(Math.min(1, Math.min(u, 1 - u) * 60))
+        ring(mustard, i, 7, centre, across.copy(right).addScaledVector(fwd, -lean).normalize(), up, fat, fat, fwd, 0)
+      }
+    }
 
     this.legs.forEach((leg, i) => {
       const side = i % 2 ? 1 : -1, front = i < 2
@@ -266,7 +307,7 @@ export class Dog {
     this.head.position.set(h.x, h.y + 0.56 - low * 0.34, h.z - 0.22 - low * 0.12)
     // On the start screen he looks round, and tilts his head now and then.
     const tilt = Math.max(0, Math.sin(t * 0.7) - 0.72) * 3.2 * pose
-    this.head.rotation.set(Math.max(-0.35, Math.min(0.35, p.vy * 0.035)) + Math.sin(phase * 2) * 0.03 * run + 0.04 * pose, -lead * 0.4 - pose * (0.42 + Math.sin(t * 0.45) * 0.14), -p.side * 0.025 + tilt * 0.32)
+    this.head.rotation.set(Math.max(-0.35, Math.min(0.35, p.vy * 0.035)) + Math.sin(phase * 2) * 0.03 * run + 0.04 * pose, -lead * 0.4 - pose * (p.glance ?? 1) * (0.42 + Math.sin(t * 0.45) * 0.14), -p.side * 0.025 + tilt * 0.32)
     this.ears.forEach((ear, i) => {
       const side = i ? 1 : -1
       const out = 0.16 + run * (0.62 + Math.sin(phase * 2 + 0.5) * 0.3) + Math.max(0, -p.vy) * 0.13
@@ -321,25 +362,43 @@ const glossy = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 110,
 glossy.onBeforeCompile = bend
 
 /** Rings bunch up at both ends, where the body curves most. */
-const ringAt = (i: number) => { const u = i / RINGS; return u - Math.sin(u * Math.PI * 2) * 0.085 }
+const ringAt = (i: number, of = RINGS) => { const u = i / of; return u - Math.sin(u * Math.PI * 2) * 0.085 }
 
-function bodyGeometry(outfit?: string) {
-  const g = new THREE.BufferGeometry(), count = (RINGS + 1) * (SIDES + 1), col = new Float32Array(count * 3), idx: number[] = []
-  const c = new THREE.Color()
-  for (let i = 0; i <= RINGS; i++) for (let j = 0; j <= SIDES; j++) {
-    const k = i * (SIDES + 1) + j, up = Math.cos((j / SIDES) * Math.PI * 2)
-    c.copy(mix(FUR, FUR_TOP, ease(0.3, 0.9, up))).lerp(new THREE.Color(FUR_LIGHT), ease(-0.6, -0.85, up) * 0.8)
-    if ((outfit === 'jumper' || outfit === 'raincoat') && i >= 11 && i <= 52) {
-      const cuff = i < 14 || i > 49, band = i % 10
-      if (outfit === 'raincoat') c.set(cuff ? '#d99c12' : '#f2bd2c')
-      else c.set(cuff ? '#0d5a3b' : band === 2 || band === 5 ? '#f6efe2' : band === 3 || band === 4 ? (j % 4 < 2 ? '#cf3b2e' : '#f6efe2') : '#14724d')
-    }
-    c.toArray(col, k * 3)
-    if (i < RINGS && j < SIDES) { const b = k + SIDES + 1; idx.push(k, b, k + 1, b, b + 1, k + 1) }
+/** A tube with no shape yet: its points are placed every frame, along his spine. */
+function tubeGeometry(rings: number, sides: number, colour: (ring: number, angle: number, side: number) => THREE.Color) {
+  const g = new THREE.BufferGeometry(), count = (rings + 1) * (sides + 1), col = new Float32Array(count * 3), idx: number[] = []
+  for (let i = 0; i <= rings; i++) for (let j = 0; j <= sides; j++) {
+    const k = i * (sides + 1) + j
+    colour(i, (j / sides) * Math.PI * 2, j).toArray(col, k * 3)
+    if (i < rings && j < sides) { const b = k + sides + 1; idx.push(k, b, k + 1, b, b + 1, k + 1) }
   }
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
   g.setAttribute('color', new THREE.BufferAttribute(col, 3))
   g.setIndex(idx)
   return g
+}
+
+function ring(g: THREE.BufferGeometry, i: number, sides: number, c: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3, w: number, h: number, fwd: THREE.Vector3, slope: number) {
+  const pos = g.attributes.position, nor = g.attributes.normal, flat = Math.sqrt(1 - slope * slope)
+  for (let j = 0; j <= sides; j++) {
+    const a = (j / sides) * Math.PI * 2, x = Math.sin(a), y = Math.cos(a), k = i * (sides + 1) + j
+    pos.setXYZ(k, c.x + right.x * x * w + up.x * y * h, c.y + right.y * x * w + up.y * y * h, c.z + right.z * x * w + up.z * y * h)
+    nor.setXYZ(k, (right.x * x + up.x * y) * flat + fwd.x * slope, (right.y * x + up.y * y) * flat + fwd.y * slope, (right.z * x + up.z * y) * flat + fwd.z * slope)
+  }
+  pos.needsUpdate = nor.needsUpdate = true
+}
+
+const COVERED = ['jumper', 'raincoat', 'bee']
+function bodyGeometry(outfit = '') {
+  return tubeGeometry(RINGS, SIDES, (i, a, j) => {
+    const up = Math.cos(a)
+    // Darkest along his back, warmer down his sides.
+    const c = mix(FUR_TOP, FUR, ease(0.72, 0.97, up)).lerp(new THREE.Color(FUR_LIGHT), ease(0.55, -0.85, up) * 0.85)
+    if (!COVERED.includes(outfit) || i < 11 || i > 52) return c
+    const cuff = i < 14 || i > 49, band = i % 10
+    if (outfit === 'raincoat') return c.set(cuff ? '#d99c12' : '#f2bd2c')
+    if (outfit === 'bee') return c.set(i % 8 < 4 ? '#f7c22e' : '#33241f')
+    return c.set(cuff ? '#0d5a3b' : band === 2 || band === 5 ? '#f6efe2' : band === 3 || band === 4 ? (j % 4 < 2 ? '#cf3b2e' : '#f6efe2') : '#14724d')
+  })
 }

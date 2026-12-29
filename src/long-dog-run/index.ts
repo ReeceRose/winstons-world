@@ -1,8 +1,10 @@
-import { sfx } from '../audio'
+import { music, sfx } from '../audio'
 import { persist, save } from '../save'
 import { Sim, type SimEvent } from './sim'
-// The one line to change to use a different renderer.
+// The two lines to change to use a different renderer.
+import { ThreeGarden } from './three/garden'
 import { createView } from './three/view'
+import type { GardenView } from '../hub'
 import type { RunView } from './view'
 
 export interface Result { score: number; metres: number; longest: number; bones: number; newBest: boolean }
@@ -30,24 +32,30 @@ export class LongDogRun {
   sim = new Sim()
   home = true
   private view: RunView
+  private yard?: GardenView
 
   constructor(private o: Options) {
     this.view = createView({ canvas: o.canvas, worn: save.worn, calm: o.calm })
   }
 
+  /** Built the first time he goes there. */
+  get garden() { return (this.yard ??= new ThreeGarden(this.o.canvas, save.worn)) }
+
   start() {
+    music.start()
     this.home = false
     this.sim = new Sim({ emit: (e) => this.on(e), lesson: save.best === 0, endDelay: this.o.calm ? 0.5 : 1.7 })
   }
   goHome() {
+    music.stop()
     this.home = true
     this.sim = new Sim()
   }
-  dress() { this.view.dress(save.worn) }
+  dress() { this.view.dress(save.worn); this.yard?.dress(save.worn) }
 
   update(dt: number) { if (!this.home) this.sim.update(dt) }
   draw(dt: number) { this.view.draw(this.sim, dt, this.home) }
-  resize() { this.view.resize() }
+  resize() { this.view.resize(); this.yard?.resize() }
   dispose() { this.view.dispose() }
 
   private on(e: SimEvent) {
@@ -66,7 +74,7 @@ export class LongDogRun {
         sfx.bark(); say(`−${e.sausages} sausage${e.sausages > 1 ? 's' : ''}`)
         if (!calm) navigator.vibrate?.(e.sausages === 1 ? 25 : 70)
         break
-      case 'over': sfx.over(); if (!calm) navigator.vibrate?.(70); break
+      case 'over': music.stop(); sfx.over(); if (!calm) navigator.vibrate?.(70); break
       case 'lesson': say(LESSONS[e.about][touch ? 0 : 1], true); break
       case 'finished': this.finish(); break
     }

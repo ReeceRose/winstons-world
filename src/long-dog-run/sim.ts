@@ -76,6 +76,9 @@ export class Sim {
   private jumpBuffer = 0
   private coyote = 0
   private spawnZ = 45
+  /** Lane and distance where the last obstacle leaves him. */
+  private way = 0
+  private clearZ = 12
   private lessons: { z: number; about: LessonTopic }[] = []
   private trail: { d: number; x: number; h: number }[] = [{ d: -20, x: 0, h: 0 }]
   private emit: (e: SimEvent) => void
@@ -103,6 +106,7 @@ export class Sim {
     say(152, 'stream')
     this.stream(180, 1.5)
     this.spawnZ = 215
+    this.clearZ = 186
   }
 
   // Input
@@ -132,59 +136,78 @@ export class Sim {
   private drop(kind: Pickup['kind'], lane: number, z: number, y = 0.6) { this.pickups.push({ kind, x: lane * LANE, y, z }) }
   private row(lane: number, z: number, n: number, y = 0.6) { for (let i = 0; i < n; i++) this.drop('bone', lane, z + i * 1.5, y) }
 
+  /** Treats across the gap, easing from the lane he left to the lane he should take next. */
+  private lead(to: number, z: number) {
+    const from = this.way, a = this.clearZ + 2, n = Math.floor((z - 3 - a) / 1.7)
+    for (let i = 0; i <= n; i++) {
+      const u = n ? i / n : 1, k = Math.min(1, Math.max(0, (u - 0.2) / 0.6))
+      this.drop('bone', from + (to - from) * k * k * (3 - 2 * k), a + i * 1.7)
+    }
+  }
+
   private spawn() {
     const hard = Math.min(1, this.d / 1800)
     const z = this.spawnZ
     const lanes = [-1, 0, 1].sort(() => this.random() - 0.5)
     const small = (): 'jump' | 'duck' => (this.random() < 0.55 ? 'jump' : 'duck')
     const roll = this.random()
-    let used = 1
+    // The lane to come in by, and the lane he ends up in.
+    let enter = lanes[0], used = 1
     if (roll < 0.2) {
       // Vans in one or two lanes, something small in the open one.
-      const two = this.random() < 0.35 + 0.4 * hard
+      enter = lanes[2]
       this.van(lanes[0], z, false)
-      if (two) this.van(lanes[1], z, false)
-      if (this.random() < 0.3 + hard * 0.4) this.add(small(), lanes[2], z + 4)
-      else this.row(lanes[2], z, 5)
+      if (this.random() < 0.5 + 0.35 * hard) this.van(lanes[1], z, false)
+      else this.add(small(), lanes[1], z + 1)
+      if (this.random() < 0.3 + hard * 0.4) this.add(small(), enter, z + 4)
+      else this.row(enter, z, 5)
       used = VAN
-    } else if (roll < 0.38) {
+    } else if (roll < 0.34) {
       // Up the ramp and along the roofs.
       const n = 2 + Math.floor(this.random() * 2)
-      for (let i = 0; i < n; i++) this.van(lanes[0], z + RAMP + i * (VAN + 0.05), i === 0)
-      this.row(lanes[0], z + RAMP + 1, n * 5 - 2, ROOF + 0.6)
-      if (this.random() < 0.6) this.drop('sausage', lanes[0], z + RAMP + n * VAN - 1.6, ROOF + 0.6)
+      for (let i = 0; i < n; i++) this.van(enter, z + RAMP + i * (VAN + 0.05), i === 0)
+      this.row(enter, z + RAMP + 1, n * 5 - 2, ROOF + 0.6)
+      if (this.random() < 0.6) this.drop('sausage', enter, z + RAMP + n * VAN - 1.6, ROOF + 0.6)
       this.add(small(), lanes[1], z + RAMP + 6)
       if (hard > 0.3) this.van(lanes[2], z + RAMP, false)
+      else this.add(small(), lanes[2], z + RAMP + 9)
       used = RAMP + n * VAN
-    } else if (roll < 0.6) {
+    } else if (roll < 0.66) {
       // A gate across the whole street. Treats lead through the way out.
       const way = small()
-      this.add(way, lanes[0], z)
-      if (way === 'jump') for (let i = -2; i <= 2; i++) this.drop('bone', lanes[0], z + 0.3 + i * 1.5, 2 - i * i * 0.3)
-      else this.row(lanes[0], z - 2.7, 5, 0.4)
+      this.add(way, enter, z)
+      if (way === 'jump') for (let i = -2; i <= 2; i++) this.drop('bone', enter, z + 0.3 + i * 1.5, 2 - i * i * 0.3)
+      else this.row(enter, z - 2.7, 5, 0.4)
       this.add(way === 'jump' ? 'duck' : 'jump', lanes[1], z)
-      if (this.d > 250) { this.van(lanes[2], z, false); used = VAN }
+      if (this.d > 250 && this.random() < 0.6) { this.van(lanes[2], z, false); used = VAN }
       else this.add(small(), lanes[2], z)
-    } else if (roll < 0.74) {
+    } else if (roll < 0.76) {
       const w = 1.4 + this.random() * (1.6 + 1.8 * hard)
       this.stream(z, w)
-      this.row(lanes[0], z + w + 2, 3)
+      this.row(enter, z + w + 2, 3)
       used = w
-    } else if (roll < 0.74 + 0.14 * hard) {
+    } else if (roll < 0.76 + 0.12 * hard) {
       // Someone is driving the wrong way.
+      enter = lanes[1]
       this.van(lanes[0], z + 12, false, -7)
-      this.row(lanes[1], z, 6)
+      this.row(enter, z, 6)
       used = 22
     } else {
-      this.row(lanes[0], z, 6)
+      this.row(enter, z, 6)
       this.add(small(), lanes[1], z + 4)
+      this.add(small(), lanes[2], z + 4)
       used = 9
     }
-    const rest = this.speed * (1.15 - 0.3 * hard) + 3
-    const s = this.random()
-    if (s < 0.05 && this.d > 250) this.drop('gold', lanes[2], z + used + rest * 0.5, 0.8)
-    else if (s < 0.1 && this.d > 150 && !this.bandana) this.drop('bandana', lanes[2], z + used + rest * 0.5, 0.8)
-    else if (s < 0.55) this.drop('sausage', lanes[Math.floor(this.random() * 3)], z + used + rest * 0.5)
+    this.lead(enter, z)
+    this.way = enter
+    this.clearZ = z + used
+
+    // Tighter as he speeds up, with a gentle first stretch.
+    const rest = this.speed * (0.98 - 0.16 * hard) + 2 + Math.max(0, 5 - this.d * 0.03)
+    const s = this.random(), mid = z + used + rest * 0.5
+    if (s < 0.05 && this.d > 250) this.drop('gold', lanes[2], mid, 0.8)
+    else if (s < 0.1 && this.d > 150 && !this.bandana) this.drop('bandana', lanes[2], mid, 0.8)
+    else if (s < 0.48) this.drop('sausage', lanes[Math.floor(this.random() * 3)], mid)
     this.spawnZ = z + used + rest
   }
 

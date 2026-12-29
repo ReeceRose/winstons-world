@@ -1,40 +1,23 @@
 import * as THREE from 'three'
-import { LANE, STAGE_LEN } from '../layout'
+import { LANE } from '../layout'
 import type { Outfit } from '../../save'
 import type { Block, Pickup, Sim, SimEvent, Stream } from '../sim'
 import type { CreateView, RunView, ViewOptions } from '../view'
 import { Dog } from './dog'
-import { PROPS, Street } from './street'
+import { PROPS } from './props'
+import { adapt, fit, shared } from './renderer'
+import { bentSprite, glowSprite } from './sky'
+import { Street, themeAt } from './street'
 import { curved, solid } from './toon'
 
-let renderer: THREE.WebGLRenderer | undefined
-
-/** 0 is full quality. Slower phones step down, and stay down for later runs. */
-let quality = 0
-const PIXEL_RATIO = [2, 1.5, 1]
-
 const water = curved({ color: '#4fa9cf' })
+const sparks: Record<string, THREE.Material> = {}
 const speck = new THREE.SphereGeometry(0.13, 6, 5)
 
-/** A soft halo, so the things worth grabbing stand out from a distance. */
-function halo(color: string) {
-  const c = document.createElement('canvas'), x = c.getContext('2d')!
-  c.width = c.height = 64
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32)
-  g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.45, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)')
-  x.fillStyle = g
-  x.fillRect(0, 0, 64, 64)
-  return sprite(c, color)
-}
-
-function sprite(c: HTMLCanvasElement, color: string) {
+const label = (c: HTMLCanvasElement) => {
   const map = new THREE.CanvasTexture(c)
   map.colorSpace = THREE.SRGBColorSpace
-  const m = new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, fog: false })
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;', 'mvPosition.y -= 0.0016 * mvPosition.z * mvPosition.z;\n\tgl_Position = projectionMatrix * mvPosition;')
-  }
-  return m
+  return bentSprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false }))
 }
 const plusOne = (() => {
   const c = document.createElement('canvas'), x = c.getContext('2d')!
@@ -43,9 +26,9 @@ const plusOne = (() => {
   x.beginPath(); x.roundRect(4, 4, 120, 68, 30); x.fill()
   x.fillStyle = '#4b2d22'; x.font = '46px "Bagel Fat One"'; x.textAlign = 'center'
   x.fillText('+1', 62, 54)
-  return sprite(c, '#ffffff')
+  return label(c)
 })()
-const glowWarm = halo('#ffe39a'), glowGold = halo('#ffd23c'), glowOrange = halo('#ffb067')
+const glowWarm = glowSprite('#ffe39a'), glowGold = glowSprite('#ffd23c'), glowOrange = glowSprite('#ffb067')
 
 export const createView: CreateView = (o) => new ThreeView(o)
 
@@ -58,22 +41,19 @@ class ThreeView implements RunView {
   private hero!: Dog
   private runner!: Dog
   private canvas: HTMLCanvasElement
+  private renderer: THREE.WebGLRenderer
   private calm: boolean
   private meshes = new Map<Block | Stream | Pickup, THREE.Object3D>()
   private bits: { m: THREE.Mesh; v: THREE.Vector3; life: number }[] = []
   /** 1 at the start screen, easing to 0 as a run begins. */
   private pose = 1
   private clock = 0
-  private frameAvg = 1 / 60
-  private frames = 0
+  private css = ''
 
   constructor({ canvas, worn, calm }: ViewOptions) {
     this.canvas = canvas
     this.calm = calm
-    renderer ??= new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-    renderer.shadowMap.enabled = true
-    renderer.toneMapping = THREE.NeutralToneMapping
-    renderer.toneMappingExposure = 1.12
+    this.renderer = shared(canvas)
     this.scene.add(this.world)
     this.dress(worn)
     this.street = new Street(this.scene, this.world)
@@ -82,8 +62,9 @@ class ThreeView implements RunView {
 
   resize() {
     const w = innerWidth, h = innerHeight
-    renderer!.setPixelRatio(Math.min(devicePixelRatio || 1, PIXEL_RATIO[quality]))
-    renderer!.setSize(w, h, false)
+    fit()
+    // The garden shares this canvas, so its sky may need replacing.
+    this.css = ''
     this.camera.aspect = w / h
     this.camera.fov = w < h ? 72 : 56
     this.camera.updateProjectionMatrix()
@@ -97,17 +78,20 @@ class ThreeView implements RunView {
   }
 
   react(e: SimEvent, sim: Sim) {
+    if (e.type === 'sausage') this.burst(sim, 0.8, sim.d + 0.7, '#ffd98a', 9, 0.6)
+    if (e.type === 'bone') this.burst(sim, 0.6, sim.d + 0.6, '#fff4dc', 2, 0.45)
     if (e.type === 'splash') this.burst(sim, 0.3, sim.d - sim.len / 2, '#a9e2f3', 16)
     if (e.type === 'crash') this.burst(sim, 0.8, sim.d + 0.5, '#fff4dc', 12)
   }
 
-  private burst(sim: Sim, y: number, z: number, color: string, n: number) {
-    const mat = curved({ color })
+  private burst(sim: Sim, y: number, z: number, color: string, n: number, size = 1) {
+    const mat = sparks[color] ??= curved({ color })
     for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(speck, mat)
-      m.position.set(sim.x, y, -z)
+      m.position.set(sim.x, y + sim.h, -z)
+      m.scale.setScalar(size)
       this.world.add(m)
-      this.bits.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 9, 3 + Math.random() * 6, -sim.speed * 0.6 * Math.random()), life: 0.6 + Math.random() * 0.4 })
+      this.bits.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 9, 3 + Math.random() * 6, -sim.speed * 0.6 * Math.random()), life: (0.6 + Math.random() * 0.4) * size })
     }
   }
 
@@ -144,24 +128,12 @@ class ThreeView implements RunView {
     for (const [o, m] of this.meshes) if (!live.has(o)) { this.world.remove(m); this.meshes.delete(o) }
   }
 
-  /** Drops resolution if the phone can't hold about 48 frames a second. */
-  private adapt(dt: number) {
-    if (dt <= 0) return
-    this.frameAvg += (dt - this.frameAvg) * 0.03
-    if (++this.frames < 150 || quality >= PIXEL_RATIO.length - 1 || this.frameAvg < 1 / 48) return
-    quality++
-    this.frames = 0
-    this.frameAvg = 1 / 60
-    this.resize()
-  }
-
   draw(sim: Sim, dt: number, home: boolean) {
-    this.adapt(dt)
+    adapt(dt)
     this.clock += dt
     this.pose = home ? 1 : this.calm ? 0 : Math.max(0, this.pose - dt / 1.4)
     this.world.position.z = sim.d
     const facing = sim.over ? 1 - sim.ending : this.pose
-    this.street.update(sim.d, sim.over ? dt * 0.3 : dt, sim.d / STAGE_LEN, home || this.pose > 0 ? 92 : 20, facing)
     this.sync(sim)
     this.moveBits(dt)
     const run = home || sim.over ? 0 : sim.zoom > 0 ? 1.1 : 0.85
@@ -189,18 +161,20 @@ class ThreeView implements RunView {
     this.camera.position.lerpVectors(front, behind, k).add(new THREE.Vector3(Math.sin(k * Math.PI) * 2.4, Math.sin(k * Math.PI) * 0.7, 0))
     if (sim.shake > 0 && !this.calm) this.camera.position.x += Math.sin(sim.t * 70) * 0.13 * sim.shake
     this.camera.lookAt(look.lerp(aim, k))
-    this.canvas.style.background = `linear-gradient(${this.street.sky[0]}, ${this.street.sky[1]} 46%)`
-    renderer!.render(this.scene, this.camera)
+    this.street.update(sim.d, sim.over ? dt * 0.3 : dt, home || this.pose > 0 ? 92 : 20, facing, this.camera)
+    if (this.css !== this.street.sky.css) this.canvas.style.background = this.css = this.street.sky.css
+    this.renderer.render(this.scene, this.camera)
   }
 
   dispose() { this.street.dispose() }
 }
 
 function makeBlock(b: Block) {
-  if (b.kind === 'duck') return solid(PROPS.washing)
-  if (b.kind === 'jump') return solid(b.look < 0.5 ? PROPS.pots : PROPS.gnome)
+  const theme = themeAt(b.z)
+  if (b.kind === 'duck') return solid(PROPS.duck[theme])
+  if (b.kind === 'jump') return solid(PROPS.jump[theme][b.look < 0.5 ? 0 : 1])
   const g = new THREE.Group()
-  g.add(solid(PROPS.vans[Math.floor(b.look * PROPS.vans.length)]))
+  g.add(solid(PROPS.vans[theme][Math.floor(b.look * 3)]))
   if (b.ramp) g.add(solid(PROPS.ramp))
   return g
 }

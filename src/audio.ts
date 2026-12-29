@@ -50,3 +50,46 @@ export const sfx = {
   zoom: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f * 1.02, 0.16, 0.14, i * 0.07)),
   over: () => [440, 392, 330].forEach((f, i) => tone('triangle', f, f * 0.97, 0.26, 0.13, i * 0.18)),
 }
+
+// A bouncy little loop: C, A minor, F, G. Numbers are semitones above C3, null is a rest.
+const CHORDS = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]]
+const TUNE = [
+  24, null, 28, null, 31, 28, null, 26, 24, null, 21, null, 24, null, 28, null,
+  29, null, 28, 26, null, 24, null, 21, 23, null, 26, null, 31, null, 29, 26,
+]
+const STEP = 60 / 128 / 2
+const hz = (n: number) => 130.8 * 2 ** (n / 12)
+let ticker = 0, step = 0, due = 0
+
+function note(type: OscillatorType, semitone: number, at: number, dur: number, vol: number) {
+  const o = ac!.createOscillator(), g = ac!.createGain()
+  o.type = type
+  o.frequency.value = hz(semitone)
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.012)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  o.connect(g).connect(ac!.destination)
+  o.start(at)
+  o.stop(at + dur + 0.02)
+}
+
+export const music = {
+  start() {
+    if (ticker) return
+    step = due = 0
+    ticker = window.setInterval(() => {
+      if (!ac || ac.state !== 'running') return
+      due = Math.max(due, ac.currentTime + 0.05)
+      // Queue a little ahead, so a slow frame never makes it stutter.
+      for (; due < ac.currentTime + 0.3; due += STEP, step++) {
+        if (save.muted) continue
+        const bar = Math.floor(step / 8) % 4, beat = step % 8, chord = CHORDS[bar], tune = TUNE[step % 32]
+        if (beat % 4 === 0) note('triangle', chord[0] - 12, due, 0.3, 0.13)
+        if (beat % 4 === 2) for (const n of chord) note('triangle', n + 12, due, 0.13, 0.03)
+        // The tune sits out every third time round.
+        if (tune !== null && Math.floor(step / 32) % 3 !== 2) note('sine', tune, due, 0.24, 0.055)
+      }
+    }, 90)
+  },
+  stop() { clearInterval(ticker); ticker = 0 },
+}

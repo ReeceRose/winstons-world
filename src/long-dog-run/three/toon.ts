@@ -20,18 +20,20 @@ export function curved(params: THREE.MeshLambertMaterialParameters = {}) {
 
 export const paint = curved({ vertexColors: true })
 
-export interface Part { g: THREE.BufferGeometry; c: string; p?: [number, number, number]; r?: [number, number, number]; s?: [number, number, number] }
+export interface Part { g: THREE.BufferGeometry; c: string; p?: [number, number, number]; r?: [number, number, number]; s?: [number, number, number]
+  /** Above 1 looks lit from inside. */
+  k?: number }
 
 /** Bakes coloured parts into one geometry, so each prop is a single draw call. */
 export function bake(parts: Part[]) {
-  return mergeGeometries(parts.map(({ g, c, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] }) => {
+  return mergeGeometries(parts.map(({ g, c, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], k: lit = 1 }) => {
     const q = g.index ? g.toNonIndexed() : g.clone()
     q.deleteAttribute('uv')
     q.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s)))
     const col = new THREE.Color(c), n = q.attributes.position.count, a = new Float32Array(n * 3)
     // Lighter on top, darker underneath: cheap soft shading.
     const nor = q.attributes.normal
-    for (let i = 0; i < n; i++) { const k = 0.93 + nor.getY(i) * 0.11; a.set([col.r * k, col.g * k, col.b * k], i * 3) }
+    for (let i = 0; i < n; i++) { const k = lit > 1 ? lit : 0.93 + nor.getY(i) * 0.11; a.set([col.r * k, col.g * k, col.b * k], i * 3) }
     q.setAttribute('color', new THREE.BufferAttribute(a, 3))
     return q
   }))

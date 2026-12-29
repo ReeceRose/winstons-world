@@ -20,5 +20,6 @@ A three-lane endless runner seen from behind Winston.
 - **Golden sausages** give five seconds of zoomies: faster, and nothing can stop him.
 - **The orange bandana** saves him from one crash. He wears it until it is used.
 - **Treats** are spent in the wardrobe.
-- The street changes from autumn to dusk to snowy night every 650 m, then starts again.
+- **Trails of treats** lead from one gap to the next.
+- The street changes every 650 m, then starts again: autumn, spooky dusk, Christmas. Obstacles change to match.
 - Players without a best score get a short lesson at the start.

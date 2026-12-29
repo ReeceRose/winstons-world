@@ -4,8 +4,11 @@ export interface Item { id: string; name: string; slot: Slot; price: number }
 export const ITEMS: Item[] = [
   { id: 'jumper', name: 'Christmas jumper', slot: 'body', price: 0 },
   { id: 'raincoat', name: 'Yellow raincoat', slot: 'body', price: 60 },
+  { id: 'bee', name: 'Bumblebee', slot: 'body', price: 90 },
+  { id: 'hotdog', name: 'Hot dog', slot: 'body', price: 120 },
   { id: 'cape', name: 'Hero cape', slot: 'body', price: 150 },
   { id: 'party', name: 'Party hat', slot: 'head', price: 30 },
+  { id: 'santa', name: 'Santa hat', slot: 'head', price: 60 },
   { id: 'shades', name: 'Sunglasses', slot: 'head', price: 90 },
   { id: 'crown', name: 'Crown', slot: 'head', price: 250 },
 ]
