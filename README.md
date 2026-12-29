@@ -1,30 +1,32 @@
 # Winston's World
 
-Games starring Winston, a chocolate and tan long-haired dachshund with a mohawk.
+![Winston, a chocolate and tan long-haired dachshund, standing on an autumn street](public/og.png)
 
-He also answers to Winstony, Tony, Tones and Ton.
+Games starring Winston, a chocolate and tan long-haired dachshund with a mohawk. He also answers to Winstony, Tony, Tones and Ton.
 
-- [Who Winston is and how to draw him](docs/WINSTON.md)
-- [How Long Dog Run plays](docs/LONG-DOG-RUN.md)
-- [How the garden games play](docs/GARDEN-GAMES.md)
-- [How the leaderboard works](docs/LEADERBOARD.md)
-- [How the code fits together](docs/ARCHITECTURE.md)
+Play on a phone or a computer. After the first visit, the games work without the internet too.
 
-## Development
+## Long Dog Run
 
-```sh
-npm install
-npm run dev      # play locally
-npm test         # play the rules with a bot, no browser needed
-npm run test:browser # play the leaderboard flow in Chromium and WebKit
-npm run build    # type-check and build to dist/
-```
+Race through the streets, dodging vans and jumping streams. Every sausage makes Winston longer, and every new street is harder than the last.
 
-## Mobile first
+## Winston's garden
 
-Phones are the main target, and desktop gets the same game with keyboard controls.
+Wander round the garden to find twelve more games:
 
-- Design for a phone held upright first, then check landscape and desktop.
-- Everything must work by touch: swipes in Long Dog Run, taps in the garden.
-- Long Dog Run lowers its resolution by itself if a phone can't keep up.
-- The site can be added to a phone's home screen, where it opens full screen.
+- **Sausage Snake:** eat sausages, get longer, and don't bump into yourself
+- **Long Dog Park:** outgrow nine rival dogs
+- **Badger Patrol:** stop the badgers stealing the sausages
+- **Big Ball:** nose the ball into the goal
+- **Sausage Bowling:** tenpin bowling, with Winston as the ball
+- **Garden Tennis:** keep the rally going against a badger
+- **Fetch!:** throw the ball far, and get to it before the gull does
+- **Leaf Pile Leap:** flip through the air and land in the leaves
+- **Paddling Pool Splash:** splash along to the tune
+- **Bath Escape:** sneak out of the back door before bath time
+- **Beach Day:** sniff out buried treasure and watch for crabs
+- **Surf Sausage:** ride the waves without wobbling off
+
+## Treats and top scores
+
+Every game earns treats, which Winston can spend on new outfits. Each one also has a leaderboard, so you can see who's top dog today and of all time.
