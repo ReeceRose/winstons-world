@@ -12,7 +12,7 @@ Race through the streets, dodging vans and jumping streams. Every sausage makes 
 
 ## Winston's garden
 
-Wander round the garden to find twelve more games:
+Wander round the garden to find thirteen more games:
 
 - **Sausage Snake:** eat sausages, get longer, and don't bump into yourself
 - **Long Dog Park:** outgrow nine rival dogs
@@ -20,6 +20,7 @@ Wander round the garden to find twelve more games:
 - **Big Ball:** nose the ball into the goal
 - **Sausage Bowling:** tenpin bowling, with Winston as the ball
 - **Garden Tennis:** keep the rally going against a badger
+- **Drop It!:** he won't give the ball back, so poke his bum and grab it while he looks round
 - **Fetch!:** throw the ball far, and get to it before the gull does
 - **Leaf Pile Leap:** flip through the air and land in the leaves
 - **Paddling Pool Splash:** splash along to the tune
