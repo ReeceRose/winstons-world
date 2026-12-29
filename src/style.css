@@ -139,7 +139,7 @@ header {
   padding: 10px 22px; border-radius: 16px; white-space: normal; width: max-content; max-width: calc(100vw - 32px);
 }
 /* The badger stands where these would go. */
-[data-game='tennis'][data-scene='game'] #toast:not(.hint) { top: 11%; }
+[data-scene='game']:is([data-game='tennis'], [data-game='drop']) #toast:not(.hint) { top: 11%; }
 /* Garden games put their hints below the action. */
 [data-scene='game'] #toast.hint { top: auto; bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); }
 @keyframes pop { from { scale: .6; opacity: 0; } }

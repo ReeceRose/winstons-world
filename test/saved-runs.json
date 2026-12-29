@@ -258,5 +258,25 @@
         "steps": 7461
       }
     ]
+  },
+  "drop-it": {
+    "version": 1,
+    "results": [
+      {
+        "score": 230,
+        "detail": 15,
+        "steps": 7200
+      },
+      {
+        "score": 295,
+        "detail": 15,
+        "steps": 7200
+      },
+      {
+        "score": 330,
+        "detail": 17,
+        "steps": 7200
+      }
+    ]
   }
 }

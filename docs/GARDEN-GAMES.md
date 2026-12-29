@@ -1,6 +1,6 @@
 # Garden games
 
-Twelve short games, played from the garden or from Play on the start screen. All work with one thumb. On a keyboard, use the arrow keys or WASD, and Space.
+Thirteen short games, played from the garden or from Play on the start screen. All work with one thumb. On a keyboard, use the arrow keys or WASD, and Space.
 
 In the garden, tap a spot to walk there, or hold to keep walking. Stopping by a game shows its name and a Play button. Walking never opens a game by itself.
 
@@ -12,6 +12,7 @@ In the garden, tap a spot to walk there, or hold to keep walking. Stopping by a 
 | **Big Ball** | Hold where he should run | Nose the ball into the goal. 12 levels, up to 3 stars each for speed, or all 12 in a row as a cup run. Sausages make him hit harder and turn slower |
 | **Sausage Bowling** | Drag to line up, flick to bowl, tap to turn sideways | Tenpin rules, ten frames. Winston is the ball. See below |
 | **Garden Tennis** | Swipe as the ball reaches him | He runs to the ball himself. Early goes left, late goes right, and a faster swipe hits harder. Three misses end it. See below |
+| **Drop It!** | Tap Winston to poke him, tap the ball to grab it | He won't let go of the ball. Grab it while he looks round. The game ends at dinner. See below |
 | **Fetch!** | Flick up to throw, drag to steer | 6 throws. Points are metres run: ×3 before it bounces, ×2 after one bounce. Leave it lying and a gull takes it |
 | **Leaf Pile Leap** | Hold, let go to leap, hold in the air to flip | Land in the pile. The middle and clean flips score more. Three misses end it |
 | **Paddling Pool Splash** | Tap as the ring closes | Taps play the tune. Runs of 10 raise the multiplier, up to ×4 |
@@ -43,6 +44,22 @@ The numbers that decide how pins fall are at the top of `src/games/bowl.ts`. Tes
 - **Two players.** A miss hands over to the other player. The best score wins, and it isn't ranked.
 
 The numbers that decide how hard it is are in `src/games/tennis.ts`. Tests play it with steady and shaky hands to check that better timing lasts longer.
+
+## Drop It!
+
+Winston's favourite game in real life. He loves fetch, but not giving the ball back.
+
+- **The stare.** He drops the ball by his nose and watches you. Grab it now and he snatches it first, which ends the streak.
+- **Poke.** His bum, tummy or ear. He looks round for a moment, and the ball is yours. Looking away gets shorter with every ball. Sometimes he ignores a poke and keeps staring.
+- **Wise to it.** Each poke in the same place works less well, and the fourth doesn't work at all. Poking somewhere else makes him forget.
+- **Bluffs.** From the third ball on, he sometimes takes the ball round with him. If it isn't on the grass, wait.
+- **Squirrels.** They distract him for free, and a ball won that way is worth 10 more.
+- **Letting you have it.** Now and then he lies down and nudges the ball over. Take it before he changes his mind.
+- **Points.** 10 a ball and 5 more for a quick grab, times the streak, up to ×5.
+- **Dinner.** 20 seconds. Each ball adds some back, but less each time. The clock stops while he fetches.
+- **Keyboard.** Up pokes his bum, left or right his tummy, down his ear. Space grabs.
+
+The numbers are in `src/games/drop.ts`. Tests check that quicker hands win more, and that one trick or blind grabbing doesn't.
 
 ## Playing offline
 

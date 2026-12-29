@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
-const GAMES = ['run', 'bowl', 'tennis', 'park', 'snake', 'badger', 'ball', 'fetch', 'leaf', 'pool', 'bath', 'beach', 'surf'] as const
+const GAMES = ['run', 'bowl', 'tennis', 'drop', 'park', 'snake', 'badger', 'ball', 'fetch', 'leaf', 'pool', 'bath', 'beach', 'surf'] as const
 const OUT = 'src/previews', FPS = 30, SECONDS = 3.4
 const asked = process.argv.slice(2), list = GAMES.filter((g) => !asked.length || asked.includes(g))
 

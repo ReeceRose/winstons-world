@@ -4,6 +4,7 @@ import type { BallRules } from '../src/games/ball.ts'
 import type { BathRules } from '../src/games/bath.ts'
 import type { BeachRules } from '../src/games/beach.ts'
 import type { BowlRules } from '../src/games/bowl.ts'
+import type { DropRules } from '../src/games/drop.ts'
 import { HALF, type FetchRules } from '../src/games/fetch.ts'
 import { HOLES } from '../src/games/badger.ts'
 import { LeafRules } from '../src/games/leaf.ts'
@@ -94,6 +95,14 @@ const BOTS: { [K in GameId]: () => Bot<never> } = {
       if (r.phase === 'coming' && r.swing.t > 0.5 && r.t >= r.due - WIND + aim * r.margin) r.start(smash ? 1 : 0.5)
     },
     until: (r) => r.phase === 'point' && r.won && r.rally > 4, after: 0.7, zoom: 1.15, low: -0.3, still: 0.3,
+  }),
+  drop: (): Bot<DropRules> => ({
+    // A cheeky grab that fails, then a poke that works.
+    play: (r) => {
+      if (r.phase === 'stare' && r.at > 0.45) { if (r.balls === 2 && r.streak) r.grab(); else r.poke(r.balls % 2 ? 'tummy' : 'bum') }
+      if (r.open && r.at > 0.4) r.grab()
+    },
+    until: (r) => r.balls === 3 && r.phase === 'away', after: 0.4, zoom: 1.25, still: 0.6,
   }),
   fetch: (): Bot<FetchRules> => ({
     play: (r) => {

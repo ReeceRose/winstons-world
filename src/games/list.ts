@@ -3,6 +3,7 @@ import { BallRules } from './ball.ts'
 import { BathRules } from './bath.ts'
 import { BeachRules } from './beach.ts'
 import { BowlRules } from './bowl.ts'
+import { DropRules } from './drop.ts'
 import { FetchRules } from './fetch.ts'
 import { LeafRules } from './leaf.ts'
 import { ParkRules } from './park.ts'
@@ -15,6 +16,6 @@ import { TennisRules } from './tennis.ts'
 export const RULES = {
   ball: BallRules, beach: BeachRules, fetch: FetchRules, snake: SnakeRules, badger: BadgerRules,
   leaf: LeafRules, pool: PoolRules, surf: SurfRules, bath: BathRules, park: ParkRules, bowl: BowlRules,
-  tennis: TennisRules,
+  tennis: TennisRules, drop: DropRules,
 }
 export type GameId = keyof typeof RULES

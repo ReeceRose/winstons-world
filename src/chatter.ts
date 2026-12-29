@@ -93,6 +93,7 @@ export const THOUGHTS = [
 export const NEARBY: Record<PlaceId, string[]> = {
   park: ['Mom says play nicely. Dad says win.', 'Ten long dogs, and I’m still the best-looking. Mom checked.', 'Everyone sniff-ready? Let’s network.'],
   bowl: ['Dad throws a ball. I AM the ball. We are not the same.', 'Mom got a strike. Dad got the gutter. I got a sausage.', 'Ten pins. One belly. No regrets.'],
+  drop: ['Take it! No. Take it! No. This is the best game.', 'Dad poked my bum. I looked. I ALWAYS look.', 'It’s not that I won’t share, Mom. It’s that I won’t.'],
   tennis: ['Mom calls it a backhand. I call it a front mouth.', 'Dad says I can’t eat the ball. We’ll see, Reece.', 'New balls, please. The old ones are inside me.'],
   shelf: ['I dug it up, so it’s treasure. Dad calls it “rubbish”.', 'That one’s for Mom. That one’s for Mom too. Dad can have the seaweed.', 'Please don’t touch. The museum bites.'],
   wardrobe: ['Mom picks my outfits. Dad picks up the bill.', 'My kennel. No Reeces allowed. Katies welcome.', 'Does this jumper make my back look long?'],

@@ -5,5 +5,5 @@ import type { GameId } from './list.ts'
  * close to Long Dog Run, at about 250 a minute for someone who plays well. Set with the bots in scripts/bots.ts.
  */
 export const PAY: Record<GameId, number> = {
-  ball: 15, beach: 5, fetch: 7, snake: 10, badger: 12, leaf: 5, pool: 20, surf: 3, bath: 15, park: 15, bowl: 20, tennis: 7,
+  ball: 15, beach: 5, fetch: 7, snake: 10, badger: 12, leaf: 5, pool: 20, surf: 3, bath: 15, park: 15, bowl: 20, tennis: 7, drop: 27,
 }

@@ -85,14 +85,14 @@ export abstract class Stage<R extends Rules> {
     }
   }
 
-  /** Where on the ground a screen point lands, allowing for the curve of the world. */
-  pick(sx: number, sy: number): Touch {
+  /** Where on the ground a screen point lands, allowing for the curve of the world. `up` measures that far above the ground. */
+  pick(sx: number, sy: number, up = 0): Touch {
     const { camera } = this, e = camera.matrixWorld.elements
     const dir = new THREE.Vector3(sx, sy, 0.5).unproject(camera).sub(camera.position)
     const ahead = new THREE.Vector3(-e[8], -e[9], -e[10])
     dir.divideScalar(dir.dot(ahead))
     let depth = 10
-    for (let i = 0; i < 8; i++) depth = dir.y > -0.02 ? 60 : Math.min(60, (camera.position.y + e[5] * 0.0016 * depth * depth) / -dir.y)
+    for (let i = 0; i < 8; i++) depth = dir.y > -0.02 ? 60 : Math.min(60, (camera.position.y - up + e[5] * 0.0016 * depth * depth) / -dir.y)
     const drop = 0.0016 * depth * depth
     return { x: camera.position.x + dir.x * depth + e[4] * drop, z: camera.position.z + dir.z * depth + e[6] * drop, sx, sy }
   }

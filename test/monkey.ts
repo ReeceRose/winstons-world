@@ -46,6 +46,11 @@ export function monkeyRun(id: GameId, seed: number, seconds: number) {
         }
         rec.step(); continue
       }
+      if (id === 'drop') {
+        const at = (g.phase === 'look' || g.phase === 'offer') && p < 0.3 ? g.ball : g.phase === 'stare' && p < 0.1 ? g.along([-0.3, 0.95, 2.05][Math.floor(paw() * 3)]) : undefined
+        if (at) rec.input(...inputs.touch(id, 'press', touch(at.x, at.z, 0, 0)))
+        rec.step(); continue
+      }
       if (id === 'leaf') { if (p < 0.12) { finger = !finger; rec.input(...inputs.act(finger)) } }
       else if (id !== 'badger' && id !== 'pool') {
         if (!finger) { rec.input(...inputs.touch(id, 'press', aim ?? any)); finger = true }

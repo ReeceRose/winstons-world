@@ -6,6 +6,7 @@ import { BallRules, LEVELS, BALL } from '../src/games/ball.ts'
 import { ANGLE, BathRules, H, middle, ROOMS, SIGHT, W } from '../src/games/bath.ts'
 import { BeachRules } from '../src/games/beach.ts'
 import { BowlRules, FRAMES, marks, totals } from '../src/games/bowl.ts'
+import { DropRules, SPOTS, type Place } from '../src/games/drop.ts'
 import { FetchRules } from '../src/games/fetch.ts'
 import { LeafRules } from '../src/games/leaf.ts'
 import { RULES, type GameId } from '../src/games/list.ts'
@@ -160,6 +161,62 @@ test('Badger Patrol: quick paws last, no paws lose', () => {
     assert.ok(g.t > 60, `seed ${seed} lost after ${g.t.toFixed(0)} seconds`)
     assert.ok(play(new BadgerRules({ random: seeded(seed) }), 90, () => {}).finished)
   }
+})
+
+/** Plays Drop It! with a reaction time, poking each spot in turn or always the same one. */
+function tease(seed: number, react: number, order: Place[], wary = true) {
+  let n = 0
+  return play(new DropRules({ random: seeded(seed) }), 600, (g) => {
+    if (g.phase === 'stare' && g.at > react) g.poke(order[n++ % order.length])
+    else if ((g.phase === 'look' || g.phase === 'offer') && g.at > react && (g.open || !wary)) g.grab()
+  })
+}
+const ROUND: Place[] = ['bum', 'tummy', 'ear']
+
+test('Drop It!: quicker hands get more balls, and doing nothing ends at dinner', () => {
+  const balls = (react: number) => [1, 2, 3, 4, 5, 6, 7, 8].map((s) => { const g = tease(s, react, ROUND); assert.ok(g.finished, `seed ${s} never ended`); return g.balls }).reduce((a, b) => a + b) / 8
+  const [quick, usual, slow] = [0.25, 0.4, 0.55].map(balls)
+  assert.ok(quick > usual && usual > slow && slow >= 5, `${quick}, ${usual}, ${slow}`)
+  const idle = play(new DropRules({ random: seeded(1) }), 60, () => {})
+  assert.deepEqual([idle.finished, idle.score], [true, 0])
+})
+
+test('Drop It!: grabbing while he watches, or always poking his bum, does not work', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    assert.equal(play(new DropRules({ random: seeded(seed) }), 60, (g) => { if (g.phase === 'stare') g.grab() }).balls, 0)
+  }
+  const score = (order: Place[], wary = true) => { let n = 0; for (let seed = 1; seed <= 20; seed++) n += tease(seed, 0.35, order, wary).score; return n / 20 }
+  const mixed = score(ROUND), one = score(['bum']), blind = score(ROUND, false)
+  assert.ok(mixed > one * 1.2 && mixed > blind * 1.2, `${mixed}, one trick ${one}, never watching for a bluff ${blind}`)
+})
+
+test('Drop It!: he ignores some pokes, and sometimes lets you have it', () => {
+  let ignored = 0, gifts = 0, pokes = 0
+  for (let seed = 1; seed <= 20; seed++) {
+    let was = ''
+    play(new DropRules({ random: seeded(seed) }), 600, (g) => {
+      if (g.phase !== was) { if (g.phase === 'sink') { pokes++; if (g.ignored) ignored++ } if (g.phase === 'offer') gifts++; was = g.phase }
+      if (g.phase === 'stare' && g.at > 0.35) g.poke(ROUND[Math.floor(g.t * 7) % 3])
+      else if (g.open && g.at > 0.35) { const had = g.balls; g.grab(); assert.equal(g.balls, had + 1) }
+    })
+  }
+  assert.ok(ignored / pokes > 0.12 && ignored / pokes < 0.4, `${ignored} of ${pokes} ignored`)
+  assert.ok(gifts > 20, `${gifts} gifts`)
+})
+
+test('Drop It!: a tap finds the nearest part of him, and the ball', () => {
+  const ready = () => play(new DropRules({ random: seeded(1) }), 1, () => {})
+  for (const where of Object.keys(SPOTS) as Place[]) {
+    const g = ready(), p = g.along(SPOTS[where])
+    g.press(at(p.x + 0.2, p.z - 0.2))
+    assert.deepEqual([g.phase, g.lure], ['sink', where])
+  }
+  const g = ready()
+  g.press(at(g.ball.x, g.ball.z + 0.3))
+  assert.equal(g.phase, 'dodge')
+  const miss = ready()
+  miss.press(at(9, 9))
+  assert.equal(miss.phase, 'stare')
 })
 
 test('Sausage Snake: a careful player grows, and walls end it', () => {
